@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><title>PromptCut 12.12 — 4:5</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+  .ad{width:1080px;height:1350px}
+  .wrap{position:absolute;inset:0;padding:56px 64px}
+  header{display:flex;justify-content:space-between;align-items:center}
+  .brand .icon{width:68px;height:68px}
+  .brand .word{height:46px}
+  .brand .ed{font-size:34px;margin-left:2px}
+  header .pill{font-size:22px;padding:12px 22px}
+
+  .kick{margin-top:38px;display:flex;align-items:center;gap:18px;font-size:34px;font-weight:600;color:var(--ink)}
+  .kick .bar{width:56px;height:4px;border-radius:4px;background:var(--grad)}
+  .kick b{font-weight:800}
+
+  .hero{margin-top:14px;height:262px;margin-left:-64px;width:1080px}
+  .hero svg{display:block;width:1080px;height:262px}
+  .seal{position:absolute;right:58px;top:262px;width:206px;height:206px}
+  .offer{margin-top:22px;display:flex;align-items:center;gap:30px}
+  .offer .big{white-space:nowrap;font-size:138px;font-weight:900;line-height:.9;letter-spacing:-.03em}
+  .offer .big .pc{font-size:.62em;vertical-align:.38em;margin-left:4px}
+  .offer .side{padding-top:8px}
+  .offer .side .a{font-size:42px;font-weight:800;line-height:1.1}
+  .offer .side .b{font-size:30px;font-weight:400;color:var(--ink2);line-height:1.35}
+
+  .ticket{margin-top:26px;height:100px}
+  .ticket .main{flex:1;display:flex;align-items:center;gap:20px;padding:0 30px;font-size:30px;font-weight:500}
+  .ticket .code{font-size:40px;padding:6px 22px}
+  .ticket .stub{width:270px;display:flex;flex-direction:column;justify-content:center;padding-left:30px}
+  .ticket .stub .d{font-size:26px;color:var(--ink2);font-weight:400}
+  .ticket .stub .e{font-size:34px;font-weight:800;line-height:1.15}
+
+  .feat{margin-top:30px}
+  .feat h3{display:flex;align-items:baseline;gap:14px;font-size:38px;font-weight:800;margin-bottom:14px}
+  .feat h3 .gradtext{font-style:italic;font-weight:900;font-size:50px}
+  .feat h3 small{font-size:26px;color:var(--ink2);font-weight:400;margin-left:auto}
+  .cats{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+  .cat{height:162px;padding:16px 16px}
+  .cat .ic{width:36px;height:36px}
+  .cat .n{position:absolute;right:14px;top:10px;font-size:44px;padding-right:4px}
+  .cat .t{margin-top:12px;font-size:21px;min-height:48px;display:flex;flex-direction:column;justify-content:flex-end}
+  .cat .s{font-size:16px;margin-top:4px;white-space:nowrap}
+
+  footer{position:absolute;left:64px;right:64px;bottom:46px;display:flex;align-items:flex-end;justify-content:space-between}
+  footer .l{display:flex;flex-direction:column;gap:12px}
+  .cta{font-size:36px;padding:18px 36px 18px 40px;align-self:flex-start;margin-bottom:6px}
+  .url{font-size:26px}
+  .team{font-size:24px;font-weight:600;display:flex;align-items:center;gap:14px}
+  .team .hr{width:48px}
+  .fine{font-size:16px}
+  .qrbox{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .qr{width:196px;height:196px;padding:10px}
+  .qrbox span{font-size:20px;color:var(--ink2);letter-spacing:.08em}
+</style></head>
+<body>
+<div class="ad" id="ad">
+  <div class="grid"></div>
+  <div class="arc tr"></div><div class="arc bl"></div>
+  <i class="spark" style="right:120px;top:300px"></i>
+  <i class="spark" style="right:300px;top:150px;transform:scale(.6)"></i>
+  <i class="spark" style="left:520px;top:560px;transform:scale(.5)"></i>
+
+  <svg class="seal" viewBox="0 0 200 200">
+    <defs><path id="ring" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0"/></defs>
+    <circle cx="100" cy="100" r="97" fill="rgba(6,16,40,.7)" stroke="rgba(160,240,255,.45)" stroke-width="2"/>
+    <circle cx="100" cy="100" r="58" fill="none" stroke="rgba(160,240,255,.25)" stroke-width="1.5" stroke-dasharray="3 5"/>
+    <text font-family="Prompt" font-weight="600" font-size="17" fill="#e6f4ff"><textPath href="#ring" textLength="486" lengthAdjust="spacing">ONE DAY ONLY • 12.12 MEGA SALE • YEAR END •</textPath></text>
+    <image href="../assets/logo-icon.png" x="66" y="66" width="68" height="68"/>
+  </svg>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <img class="icon" src="../assets/logo-icon.png" alt="">
+        <img class="word" src="../assets/logo-wordmark.png" alt="PromptCut">
+        <span class="ed">Editor</span>
+      </div>
+      <span class="pill"><i class="dot"></i>MEGA SALE ส่งท้ายปี</span>
+    </header>
+
+    <div class="kick"><span class="bar"></span>โปรแรงแห่งปี <b>วันเดียวเท่านั้น!</b></div>
+
+    <div class="hero">
+      <svg viewBox="0 0 1080 262" overflow="visible">
+        <defs>
+          <linearGradient id="hg" x1="0" y1="0" x2="1" y2=".25"><stop offset="0" stop-color="#e6ff3c"/><stop offset=".33" stop-color="#8cf75e"/><stop offset=".66" stop-color="#22f0c8"/><stop offset="1" stop-color="#12d8ff"/></linearGradient>
+          <linearGradient id="bl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".22" stop-color="#fff"/><stop offset=".55" stop-color="#8affe0"/><stop offset="1" stop-color="#12d8ff" stop-opacity="0"/></linearGradient>
+          <mask id="cut" maskUnits="userSpaceOnUse" x="-200" y="-200" width="1500" height="700"><rect x="-200" y="-200" width="1500" height="700" fill="#fff"/><line x1="-100" y1="227" x2="1200" y2="-49" stroke="#000" stroke-width="20"/></mask>
+          <filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+          <filter id="tglow" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="16"/></filter>
+        </defs>
+        <g mask="url(#cut)">
+          <text x="44" y="246" font-family="Prompt" font-weight="900" font-style="italic" font-size="318" letter-spacing="-12" fill="#22f0c8" opacity=".45" filter="url(#tglow)">12.12</text>
+          <text x="44" y="246" font-family="Prompt" font-weight="900" font-style="italic" font-size="318" letter-spacing="-12" fill="url(#hg)">12.12</text>
+        </g>
+        <line x1="-40" y1="214.3" x2="1120" y2="-32" stroke="#3cffd0" stroke-width="16" opacity=".75" filter="url(#glow)"/>
+        <line x1="-40" y1="214.3" x2="1120" y2="-32" stroke="url(#bl)" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="offer">
+      <div class="big gradtext">ลด 50<span class="pc">%</span></div>
+      <div class="side">
+        <div class="a">แพ็กเกจรายปี ทุกแพลน</div>
+        <div class="b">โยนฟุตมา ให้ PromptCut จัดการ<br>ตัด • ปรับ • แต่ง • จบงานไว</div>
+      </div>
+    </div>
+
+    <div class="ticket">
+      <div class="main">ใช้โค้ด <span class="code">PC1212</span> ตอนชำระเงิน</div>
+      <div class="stub"><div class="d">เฉพาะวันที่</div><div class="e">12 ธ.ค. นี้</div></div>
+    </div>
+
+    <div class="feat">
+      <h3><span class="gradtext">50</span> ฟีเจอร์เด็ด พร้อมตัด <small>ปลดล็อกครบทุกฟีเจอร์</small></h3>
+      <div class="cats">
+        <div class="cat"><svg class="ic" viewBox="0 0 40 40" fill="currentColor"><path d="M16 4l3.2 9.8L29 17l-9.8 3.2L16 30l-3.2-9.8L3 17l9.8-3.2z"/><path d="M31 3l1.6 4.4L37 9l-4.4 1.6L31 15l-1.6-4.4L25 9l4.4-1.6z"/></svg><span class="n gradtext">12</span><div class="t">AI Editing</div><div class="s">ตัดไวด้วย AI</div></div>
+        <div class="cat"><svg class="ic" viewBox="0 0 40 40" fill="currentColor"><path d="M6 5h28v9h-4V9h-8v24h5v4H13v-4h5V9h-8v5H6z"/></svg><span class="n gradtext">10</span><div class="t">ข้อความ &amp;<br>ซับไตเติ้ล</div><div class="s">สื่อสารชัด</div></div>
+        <div class="cat"><svg class="ic" viewBox="0 0 40 40" fill="currentColor"><rect x="3" y="15" width="3.6" height="10" rx="1.8"/><rect x="10" y="9" width="3.6" height="22" rx="1.8"/><rect x="17" y="4" width="3.6" height="32" rx="1.8"/><rect x="24" y="11" width="3.6" height="18" rx="1.8"/><rect x="31" y="16" width="3.6" height="8" rx="1.8"/></svg><span class="n gradtext">9</span><div class="t">เสียง &amp;<br>ดนตรี</div><div class="s">ครบ จบ เรื่องเสียง</div></div>
+        <div class="cat"><svg class="ic" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.2"><circle cx="20" cy="20" r="16"/><circle cx="20" cy="11" r="4"/><circle cx="12" cy="24" r="4"/><circle cx="28" cy="24" r="4"/></svg><span class="n gradtext">10</span><div class="t">ภาพ &amp;<br>เอฟเฟกต์</div><div class="s">สวย น่าสนใจขึ้น</div></div>
+        <div class="cat"><svg class="ic" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"><path d="M20 4l16 8-16 8-16-8z"/><path d="M4 20l16 8 16-8"/><path d="M4 28l16 8 16-8"/></svg><span class="n gradtext">9</span><div class="t">แบรนด์ &amp;<br>เวิร์กโฟลว์</div><div class="s">ตอบโจทย์งานจริง</div></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="l">
+      <span class="cta">สมัครเลย รับส่วนลด 50%
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#04101f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="url">promptcut.getworkdone.space</div>
+      <div class="team"><span class="hr"></span>จากทีมโปรดักชันเฮาส์กว่า 20 ปี</div>
+      <div class="fine">*เฉพาะแพ็กเกจรายปี ชำระภายใน 12 ธ.ค. 69 · เงื่อนไขเป็นไปตามที่บริษัทกำหนด</div>
+    </div>
+    <div class="qrbox">
+      <div class="qr"><img src="../assets/qr-dark-on-light.png" alt="QR"></div>
+      <span>สแกนเลย</span>
+    </div>
+  </footer>
+</div>
+</body></html>
