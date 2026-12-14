@@ -1,3 +1,5 @@
+import { createPoster } from './director.mjs'
+export { StudioQuota } from './director.mjs'
 const json = (data, status = 200) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
 const error = (message, status = 400) => json({ error: message }, status)
@@ -159,9 +161,11 @@ async function photo(request, brief, references, env, key) {
 export default {
   async fetch(request, env) {
     const { pathname, origin } = new URL(request.url)
+    if (pathname === '/api/create') return createPoster(request, env)
     const shared = !!env.STUDIO_ACCESS_CODE
     if (pathname === '/api/status')
       return json({
+        ...(env.AI && env.STUDIO_QUOTA && { studio: true }),
         openai: !!(shared && env.OPENAI_API_KEY),
         anthropic: !!(shared && env.ANTHROPIC_API_KEY),
       })

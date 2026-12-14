@@ -1,1175 +1,893 @@
-import { Picker } from './Picker'
-import { selectedItems, isScene } from './scene.mjs'
-import { tastes } from './campaigns.mjs'
-import { styleProject, goals } from './generate.mjs'
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
-import { get, set, setMany, del, entries } from 'idb-keyval'
+import { get, set, entries, del } from 'idb-keyval'
 import {
-  Sparkles,
-  Target,
-  WandSparkles,
-  ChevronDown,
+  ArrowLeft,
   ChevronRight,
-  FolderClosed,
-  Download,
-  Undo2,
-  Redo2,
-  CloudCheck,
-  CloudOff,
-  Plus,
+  ChevronDown,
   Check,
-  ImagePlus,
-  ImageIcon,
-  Layers,
-  Type,
-  CircleSlash,
-  Trash2,
-  Copy,
   Settings2,
-  HelpCircle,
-  Grid2X2,
-  PencilLine,
-  Package,
-  RefreshCw,
-  EyeOff,
-  Globe,
-  Shapes,
-  SquarePen,
-  RectangleVertical,
-  SwatchBook,
-  Aperture,
+  FolderClosed,
+  Plus,
+  SlidersHorizontal,
+  Download,
+  Languages,
+  Ratio,
+  Trash2,
   LoaderCircle,
+  ArrowUpRight,
+  Image as ImageIcon,
+  Sparkles,
+  RefreshCw,
+  X,
 } from 'lucide-react'
-import {
-  Poster,
-  Studio,
-  LayerEditor,
-  IconBtn,
-  Dialog,
-  TemplateList,
-  Select,
-  typeIcons,
-} from './components'
-import {
-  types,
-  sizes,
-  templates,
-  presets,
-  sceneName,
-  asset,
-  roles,
-  design,
-  textLayer,
-  applyTemplate,
-} from './templates.mjs'
-import { generate, withCopy, modelNames, availableModels } from './generate.mjs'
+import { blank, picks, payload, modes, treatment, photo } from './brief.mjs'
+import { templates, sizes, types } from './templates.mjs'
+import { paint, accentFor } from './artwork.mjs'
 import { exportPoster } from './export.mjs'
-import { loadPhoto } from './render.mjs'
+import { Library, Review, Tray, Select, Dialog, mediums } from './Library'
 import './fonts.css'
-import './style.css'
+import '@fontsource-variable/manrope'
+import './studio.css'
 
-const uid = () => crypto.randomUUID()
-const makeProject = () => ({ ...design(), id: uid() })
-const initial = makeProject()
-const modes = ['Auto', 'English', 'ไทย']
-const labels = { character: 'Character', wardrobe: 'Wardrobe', location: 'Location', props: 'Props' }
-const titles = {
-  variants: 'Choose ad copy',
-  goals: 'Campaign goals',
-  templates: 'Templates',
-  edit: 'Edit layer',
-  newText: 'Add text',
-  image: 'Add image',
-  elements: 'Elements',
-  layers: 'Layers',
-  export: 'Export poster',
-  settings: 'AI settings',
-  help: 'Studio guide',
-  projects: 'My projects',
-  name: 'Project name',
-  ...labels,
+const providers = { studio: 'Studio AI', openai: 'GPT', astra: 'Astra 6.3', claude: 'Claude' }
+const initialConfig = { provider: 'studio', openai: '', claude: '', code: '' }
+const editFields = [
+  ['brand', 'Brand', 45],
+  ['hook', 'Hook', 32],
+  ['headline', 'Headline', 52],
+  ['sub', 'Subheadline', 94],
+  ['detail', 'Details', 100],
+  ['price', 'Offer', 42],
+  ['cta', 'Call to action', 26],
+]
+const example = {
+  ...blank(),
+  template: [35],
+  character: [18, 12],
+  wardrobe: [18, 12],
+  props: [4],
+  location: [1],
+  brand: 'Mellow',
+  offer: '79 บาท',
+  action: 'แวะมาลอง',
+  prompt:
+    'เปิดตัวร้านกาแฟในห้างที่กรุงเทพฯ บาริสต้าส่งกาแฟเย็นให้ลูกค้าสาวในเสื้อไหมสีชมพู แสงแดดยามบ่ายโทนอุ่น เน้นรสชาติกาแฟหอมเข้ม',
+  styles: ['Editorial'],
 }
-const apiDefaults = { model: 'auto', openai: '', anthropic: '', passcode: '', images: false }
-const blankHistory = () => ({ past: [], future: [], key: null, last: 0 })
-function App() {
-  const [goalDraft, setGoalDraft] = useState({})
-  const [variants, setVariants] = useState([])
-  const [p, setP] = useState(initial),
-    [ready, setReady] = useState(false),
-    [tab, setTab] = useState('Create'),
-    [modal, open] = useState(''),
-    [menu, setMenu] = useState(''),
-    [selected, select] = useState(null),
-    [focus, setFocus] = useState(false),
-    [mobile, setMobile] = useState('poster')
-  const [config, setConfig] = useState(apiDefaults),
-    [draft, setDraft] = useState(config)
-  const [toast, notify] = useState(''),
-    [busy, setBusy] = useState(''),
-    [saved, setSaved] = useState('Saving'),
-    [projects, setProjects] = useState([]),
-    [name, setName] = useState(''),
-    [format, setFormat] = useState('PNG'),
-    [mult, setMult] = useState(1),
-    [pending, setPending] = useState(false),
-    [confirmId, setConfirmId] = useState('')
-  const history = useRef(blankHistory()),
-    controller = useRef(),
-    current = useRef(initial),
-    file = useRef(),
-    uploadKind = useRef(),
-    saveVersion = useRef(0)
-  const hist = history.current
-  const layer = p.layers.find((l) => l.id === selected)
+const flip = (a, v) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v])
+
+function Field({ name, label, value, onChange, max = 80, placeholder, type = 'text' }) {
+  return (
+    <label className="field">
+      {label}
+      <input
+        name={name}
+        type={type}
+        autoComplete="off"
+        spellCheck={type !== 'password'}
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        maxLength={max}
+      />
+    </label>
+  )
+}
+function Config({ config, change, close }) {
+  const [draft, update] = useState(config)
+  const [status, info] = useState(null)
   useEffect(() => {
-    get('current')
-      .then((id) => (id ? get('doc:' + id) : null))
-      .then((doc) => {
-        if (doc) {
-          current.current = doc
-          setP(doc)
-        }
-      })
-      .catch(() => setSaved('Unavailable'))
-      .finally(() => setReady(true))
     fetch('/api/status')
       .then((r) => r.json())
-      .then((data) =>
-        setConfig((c) => ({ ...c, remoteOpen: !!data.openai, remoteClaude: !!data.anthropic })),
-      )
+      .then(info)
       .catch(() => {})
   }, [])
+  return (
+    <Dialog heading="AI settings" close={close}>
+      <div className="formStack">
+        <Select
+          label="AI provider"
+          value={draft.provider}
+          onChange={(provider) => update({ ...draft, provider })}
+        >
+          {Object.entries(providers).map(([id, v]) => (
+            <option value={id} key={id}>
+              {v}
+            </option>
+          ))}
+        </Select>
+        {draft.provider === 'studio' ? (
+          <p>
+            Studio AI uses GPT-OSS for the brief and FLUX.2 for the artwork on Cloudflare. The studio
+            shares 24 generations per day, resetting at 07:00 Bangkok time. Up to 16 photos are grouped
+            into a maximum of four reference images. For best fidelity, use a small set.
+          </p>
+        ) : (
+          <>
+            <p>
+              {draft.provider === 'claude'
+                ? 'Claude writes the copy and directs the scene. OpenAI creates the image.'
+                : draft.provider === 'astra'
+                  ? 'Uses the configured Astra 6.3 model on OpenAI. Availability depends on your API account.'
+                  : 'Uses OpenAI for copy and image generation.'}{' '}
+              Provider charges may apply. Keys stay in this tab until reload and travel through the
+              site’s server when you generate.
+            </p>
+            {[
+              'openai',
+              ...(draft.provider === 'claude' ? ['claude'] : []),
+              ...(status?.openai ? ['code'] : []),
+            ].map((k) => (
+              <Field
+                key={k}
+                name={k}
+                type="password"
+                label={
+                  {
+                    openai: 'OpenAI API key',
+                    claude: 'Anthropic API key',
+                    code: 'Or use a studio access code',
+                  }[k]
+                }
+                max={512}
+                value={draft[k]}
+                onChange={(v) => update({ ...draft, [k]: v.trim() })}
+              />
+            ))}
+          </>
+        )}
+        <button
+          className="primary"
+          onClick={() => {
+            change(draft)
+            close()
+          }}
+        >
+          Save settings
+        </button>
+      </div>
+    </Dialog>
+  )
+}
+function Sizes({ b, patch, close }) {
+  return (
+    <Dialog close={close} heading="Output sizes">
+      <p>
+        The first size sets the composition. Other sizes adapt the same scene. You can download them
+        together after generation.
+      </p>
+      <div className="list">
+        {sizes.map(([name, ratio, w, h], i) => (
+          <button
+            role="checkbox"
+            aria-checked={b.sizes.includes(i)}
+            key={name}
+            onClick={() => {
+              const next = flip(b.sizes, i)
+              if (next.length) patch({ sizes: next })
+            }}
+          >
+            <div className="ratio">
+              <div style={{ width: 22 * Math.min(1, w / h), height: 22 * Math.min(1, h / w) }} />
+            </div>
+            <span>
+              {name}{' '}
+              <small>
+                {ratio} &nbsp; {w} × {h}
+              </small>
+            </span>
+            {i === b.sizes[0] && <span className="hint">Primary</span>}
+            <span className="tick">{b.sizes.includes(i) && <Check size={14} strokeWidth={3} />}</span>
+          </button>
+        ))}
+      </div>
+      <button className="primary" onClick={close}>
+        Use {b.sizes.length} size{b.sizes.length > 1 ? 's' : ''}
+      </button>
+    </Dialog>
+  )
+}
+function Direction({ b, patch, close }) {
+  return (
+    <Dialog close={close} heading="Art direction">
+      <div className="formStack">
+        {[
+          [modes, 'styles', 'Visual style'],
+          [types, 'goals', 'Campaign goals'],
+        ].map(([items, k, heading]) => (
+          <div key={k}>
+            <h3>{heading}</h3>
+            <div className="chips">
+              {items.map((x) => (
+                <button
+                  className={'chip ' + (b[k].includes(x) ? 'on' : '')}
+                  key={x}
+                  aria-pressed={b[k].includes(x)}
+                  onClick={() => patch({ [k]: flip(b[k], x) })}
+                >
+                  {x}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        <div className="pair">
+          <Field
+            name="brand"
+            label="Brand"
+            value={b.brand}
+            max={45}
+            onChange={(brand) => patch({ brand })}
+            placeholder="e.g. Mellow…"
+          />
+          <Field
+            name="offer"
+            label="Offer"
+            value={b.offer}
+            max={42}
+            onChange={(offer) => patch({ offer })}
+            placeholder="e.g. ฿790…"
+          />
+        </div>
+        <Field
+          name="audience"
+          label="Audience"
+          value={b.audience}
+          max={108}
+          onChange={(audience) => patch({ audience })}
+          placeholder="Who do you want to reach?"
+        />
+        <Field
+          name="action"
+          label="Call to action"
+          value={b.action}
+          max={26}
+          onChange={(action) => patch({ action })}
+          placeholder="e.g. Reserve a table…"
+        />
+        <button className="primary" onClick={close}>
+          Done
+        </button>
+      </div>
+    </Dialog>
+  )
+}
+function Brief({ b, patch, toggle, open, generate, config, back, issue }) {
+  const isEmpty = !picks(b).length && !b.prompt && !b.offer && !b.brand
+  const count =
+    b.styles.length + b.goals.length + [b.brand, b.offer, b.action, b.audience].filter(Boolean).length
+  return (
+    <aside id="brief">
+      <div className="briefScroll">
+        <div className="between head">
+          <button className="mobileBack icon" aria-label="Back to references" onClick={back}>
+            <ArrowLeft />
+          </button>
+          <h2>Creative brief</h2>
+          <button className="model" onClick={() => open('config')}>
+            {providers[config.provider]}
+            <ChevronDown size={14} />
+          </button>
+        </div>
+        <Tray {...{ b, toggle, patch }} review={() => open('review')} />
+        <div className="description">
+          <div className="between">
+            <label htmlFor="prompt">Describe your ad</label>
+            {isEmpty && (
+              <button className="text" onClick={() => patch(example)}>
+                Try example <ArrowUpRight size={13} />
+              </button>
+            )}
+          </div>
+          <textarea
+            id="prompt"
+            name="prompt"
+            autoComplete="off"
+            placeholder="A new café in Bangkok. Show the barista handing a cold brew to a customer in warm afternoon light…"
+            value={b.prompt}
+            maxLength={1200}
+            onChange={(e) => patch({ prompt: e.target.value })}
+            aria-invalid={!!issue && !b.prompt.trim()}
+          />
+          {issue && (
+            <div className="error" role="alert">
+              {issue}
+            </div>
+          )}
+        </div>
+        <section>
+          <div className="between">
+            <h3>Image type</h3>
+            <span className="hint">Select one or both</span>
+          </div>
+          <div className="media">
+            {mediums.map((m) => (
+              <button
+                className={b.medium.includes(m) ? 'active' : ''}
+                key={m}
+                role="checkbox"
+                aria-checked={b.medium.includes(m)}
+                onClick={() => {
+                  const a = flip(b.medium, m)
+                  patch({ medium: a.length ? a : mediums.filter((x) => x !== m) })
+                }}
+              >
+                <img src={'/images/' + m + '.webp'} width="200" height="100" alt="" />
+                <div>
+                  <span className="smallCheck">
+                    {b.medium.includes(m) && <Check size={12} strokeWidth={3} />}
+                  </span>
+                  {m}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+        <div className="controls">
+          <button onClick={() => open('size')}>
+            <Ratio />
+            Output size
+            <span>
+              {sizes[b.sizes[0]][1]}
+              {b.sizes.length > 1
+                ? ' +' + (b.sizes.length - 1)
+                : ' ' + sizes[b.sizes[0]][0].replace('Instagram ', '').replace('A4 ', '')}
+            </span>
+            <ChevronRight />
+          </button>
+          <label>
+            <Languages />
+            Language<span>{b.language}</span>
+            <select
+              aria-label="Copy language"
+              value={b.language}
+              onChange={(e) => patch({ language: e.target.value })}
+            >
+              {['Auto', 'Thai', 'English'].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+            <ChevronDown />
+          </label>
+          <button onClick={() => open('direction')}>
+            <SlidersHorizontal />
+            Art direction<span>{count ? count + ' set' : 'Optional'}</span>
+            <ChevronRight />
+          </button>
+        </div>
+      </div>
+      <div className="bar">
+        <button className="primary" onClick={generate}>
+          <Sparkles size={18} />
+          Generate poster
+        </button>
+      </div>
+    </aside>
+  )
+}
+function Poster({ post, width = 950, report }) {
+  const ref = useRef()
   useEffect(() => {
-    if (!ready) return
-    const version = ++saveVersion.current
-    setSaved('Saving')
-    const save = () =>
-      setMany([
-        ['doc:' + p.id, { ...p, updated: Date.now() }],
-        ['current', p.id],
-      ])
-        .then(() => {
-          if (version === saveVersion.current) setSaved('Saved')
-        })
-        .catch(() => setSaved('Unavailable'))
-    const timer = setTimeout(save, 180)
-    window.addEventListener('pagehide', save)
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('pagehide', save)
+    let on = true
+    const c = document.createElement('canvas')
+    const draw = async () => {
+      if (post.image) await paint(c, post, width)
+      else await (await import('./render.mjs')).render(c, post, width)
+      if (on && ref.current) {
+        const node = ref.current
+        node.width = c.width
+        node.height = c.height
+        node.getContext('2d').drawImage(c, 0, 0)
+      }
     }
-  }, [ready, p])
+    draw().catch(
+      () => on && report?.('The preview could not be drawn. Reopen the saved poster to retry.'),
+    )
+    return () => {
+      on = false
+    }
+  }, [post, width])
+  return (
+    <canvas
+      aria-label={post.name || 'Poster'}
+      ref={ref}
+      style={{ aspectRatio: sizes[post.size][2] + '/' + sizes[post.size][3] }}
+    />
+  )
+}
+function Result({ post, update, edit, generate, notify, saveState }) {
+  const [resizing, resize] = useState(false)
+  const [format, choose] = useState('PNG'),
+    [saving, busy] = useState(false)
+  const b = post.brief
+  async function download(f) {
+    busy(true)
+    try {
+      await exportPoster(post, f, 1)
+    } catch {
+      notify('Export failed. Try a smaller size or another format.')
+    } finally {
+      busy(false)
+    }
+  }
+  return (
+    <div className="work result">
+      <main className="proof" id="proof">
+        <div className="proofTop">
+          <button className="text" onClick={edit}>
+            <ArrowLeft size={17} /> Edit brief
+          </button>
+          <span className="hint">{saveState}</span>
+        </div>
+        <div className="proofImage">
+          <Poster post={post} report={notify} />
+        </div>
+        <div className="proofSizes">
+          {b.sizes.map((i) => (
+            <button key={i} aria-pressed={post.size === i} onClick={() => update({ size: i })}>
+              {sizes[i][1]}
+            </button>
+          ))}
+          <button aria-label="Change output sizes" onClick={() => resize(true)}>
+            <Plus size={16} />
+          </button>
+          {resizing && (
+            <Sizes
+              b={b}
+              patch={(next) =>
+                update({
+                  brief: { ...b, ...next },
+                  size: next.sizes.includes(post.size) ? post.size : next.sizes[0],
+                })
+              }
+              close={() => resize(false)}
+            />
+          )}
+          <small>
+            {sizes[post.size][2]} × {sizes[post.size][3]} px
+          </small>
+        </div>
+      </main>
+      <aside>
+        <div className="briefScroll">
+          <div className="between">
+            <h2>Finish poster</h2>
+            <button className="text" onClick={generate}>
+              <RefreshCw size={14} />
+              Regenerate
+            </button>
+          </div>
+          <div>
+            <h3>Design</h3>
+            <div className="chips">
+              {modes.map((m) => (
+                <button
+                  key={m}
+                  className={'chip ' + (post.mode === m ? 'on' : '')}
+                  aria-pressed={post.mode === m}
+                  onClick={() =>
+                    update({ mode: m, accent: accentFor(m, templates[b.template[0]]?.accent) })
+                  }
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="between">
+            <Select
+              label="Text placement"
+              value={post.clean ? 'clean' : post.position}
+              onChange={(v) =>
+                update({
+                  clean: v === 'clean',
+                  ...(v !== 'clean' ? { position: v, framing: undefined } : {}),
+                })
+              }
+            >
+              <option value="top">{[3, 4].includes(post.size) ? 'Text on left' : 'Text at top'}</option>
+              <option value="bottom">
+                {[3, 4].includes(post.size) ? 'Text on right' : 'Text at bottom'}
+              </option>
+              <option value="clean">Image only</option>
+            </Select>
+            <label className="color">
+              Accent
+              <input
+                type="color"
+                value={post.accent}
+                onChange={(e) => update({ accent: e.target.value })}
+              />
+            </label>
+          </div>
+          {!post.clean && ![3, 4].includes(post.size) && (
+            <label className="framing">
+              Image position
+              <input
+                type="range"
+                min={-18}
+                max={23}
+                value={Math.round(100 * (post.framing || 0))}
+                onChange={(e) => update({ framing: Number(e.target.value) / 100 })}
+              />
+            </label>
+          )}
+          {!post.clean && (
+            <div className="copyFields">
+              {editFields.map(([k, label, max]) => (
+                <Field
+                  key={k}
+                  name={k}
+                  label={label}
+                  max={max}
+                  value={post.copy[k] || ''}
+                  onChange={(x) =>
+                    update({
+                      copy: { ...post.copy, [k]: x },
+                      ...(k === 'headline' ? { name: x || 'Poster' } : {}),
+                    })
+                  }
+                />
+              ))}
+            </div>
+          )}
+          <small>
+            Check spelling, prices and claims before publishing. You can edit the copy without generating
+            another image.
+          </small>
+        </div>
+        <div className="bar">
+          <div className="download">
+            <Select value={format} onChange={choose} label="File format">
+              {['PNG', 'JPG', 'PDF'].map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </Select>
+            <button disabled={saving} className="primary" onClick={() => download(format)}>
+              <Download size={17} />
+              {saving ? 'Preparing…' : 'Download'}
+            </button>
+          </div>
+          {b.sizes.length > 1 && (
+            <button className="text bundle" disabled={saving} onClick={() => download('ZIP')}>
+              Download all {b.sizes.length} sizes as ZIP
+            </button>
+          )}
+        </div>
+      </aside>
+    </div>
+  )
+}
+function Gallery({ close, choose, notify }) {
+  const [rows, list] = useState(),
+    [confirm, ask] = useState('')
+  useEffect(() => {
+    entries()
+      .then((items) =>
+        list(
+          items
+            .filter(
+              ([k, v]) => typeof k === 'string' && (k.startsWith('art:') || k.startsWith('doc:')) && v,
+            )
+            .sort((a, b) => b[1].updated - a[1].updated),
+        ),
+      )
+      .catch(() => list([]))
+  }, [])
+  return (
+    <Dialog close={close} heading="My posters" className="projects">
+      <p>Saved in this browser. Download a copy before clearing your site data.</p>
+      {!rows ? (
+        <p>Loading…</p>
+      ) : rows.length ? (
+        <div className="grid">
+          {rows.map(([key, p]) => (
+            <div key={key} className="saved">
+              <button
+                onClick={() =>
+                  key.startsWith('art:')
+                    ? choose(p)
+                    : exportPoster(p, 'PNG', 1).catch(() =>
+                        notify('Could not export this previous design.'),
+                      )
+                }
+              >
+                <Poster post={p} width={320} />
+                <strong>{p.name || 'Poster'}</strong>
+                <small>{key.startsWith('art:') ? 'Open poster' : 'Download earlier design'}</small>
+              </button>
+              <button className="icon" aria-label={'Delete ' + p.name} onClick={() => ask(key)}>
+                <Trash2 size={15} />
+              </button>
+              {confirm === key && (
+                <div className="delete">
+                  <strong>Delete this poster?</strong>
+                  <button className="outline" onClick={() => ask('')}>
+                    Cancel
+                  </button>
+                  <button
+                    className="text"
+                    onClick={async () => {
+                      await del(key)
+                      list(rows.filter(([k]) => k !== key))
+                      ask('')
+                    }}
+                  >
+                    Delete poster
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="empty">
+          <ImageIcon />
+          <h2>No saved posters yet</h2>
+          <p>Your generated posters will appear here.</p>
+        </div>
+      )}
+    </Dialog>
+  )
+}
+function App() {
+  const [b, draft] = useState(blank),
+    [tab, setTab] = useState('template'),
+    [config, setConfig] = useState(initialConfig)
+  const [modal, open] = useState(''),
+    [post, show] = useState(null),
+    [mobile, briefPage] = useState(false)
+  const [status, setStatus] = useState(''),
+    [toast, notify] = useState(''),
+    [ready, init] = useState(false),
+    [issue, error] = useState(''),
+    [saveState, save] = useState('')
+  const [generation, resetLibrary] = useState(0)
+  const controller = useRef(null)
+  const close = () => open('')
+  const patch = (o) => {
+    draft((a) => ({ ...a, ...o }))
+    error('')
+  }
+  useEffect(() => {
+    get('brief:2')
+      .then((v) => v && draft(v))
+      .catch(() => notify('Storage unavailable. Keep this tab open.'))
+      .finally(() => init(true))
+  }, [])
+  useEffect(() => {
+    if (ready)
+      set('brief:2', b).catch(() => notify('Draft storage full. Download your poster before leaving.'))
+  }, [b, ready])
   useEffect(() => {
     if (toast) {
-      const t = setTimeout(() => notify(''), 4200)
+      const t = setTimeout(() => notify(''), 5800)
       return () => clearTimeout(t)
     }
   }, [toast])
-  function change(next, key) {
-    const h = history.current
-    if (!key || key !== h.key || Date.now() - h.last > 750) {
-      h.past = [...h.past.slice(-49), current.current]
-    }
-    h.last = Date.now()
-    h.key = key
-    h.future = []
-    current.current = next
-    setP(next)
-  }
-  function patch(fields, key) {
-    change({ ...current.current, ...fields }, key)
-  }
-  function modify(fields, id = selected) {
-    const doc = current.current
-    patch(
-      { layers: doc.layers.map((l) => (l.id === id ? { ...l, ...fields } : l)) },
-      'edit' + id + Object.keys(fields).join(),
-    )
-  }
-  function undo(redo = false) {
-    const h = history.current,
-      a = redo ? h.future : h.past,
-      b = redo ? h.past : h.future
-    if (!a.length) return
-    b.push(current.current)
-    h.key = null
-    current.current = a.pop()
-    setP(current.current)
-    select(null)
-    setMenu('')
-  }
-  function close() {
-    open('')
-    select(null)
-    setConfirmId('')
-  }
-  function show(key) {
-    setMenu('')
-    if (key === 'projects')
-      entries()
-        .then((data) =>
-          setProjects(
-            data
-              .filter(([k, v]) => k.startsWith('doc:') && v.id !== current.current.id)
-              .map(([, v]) => v)
-              .sort((a, b) => b.updated - a.updated),
-          ),
-        )
-        .catch(() => notify('Browser storage is unavailable'))
-    if (key === 'goals')
-      setGoalDraft({ goal: p.goal || 0, audience: p.audience || '', business: p.business || '' })
-    if (key === 'settings') setDraft(config)
-    if (key === 'name') setName(p.name)
-    if (key === 'export') {
-      setMult(1)
-      setFormat('PNG')
-    }
-    open(key)
-  }
-  useEffect(() => {
-    function shortcuts(e) {
-      if (e.key === 'Escape') {
-        setMenu('')
-        if (!modal) {
-          select(null)
-          setFocus(false)
-          setMobile('poster')
-        }
-      }
-      if (e.target.matches('input,textarea,select') || modal || busy) return
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-        e.preventDefault()
-        undo(e.shiftKey)
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault()
-        show('export')
-      }
-      if (selected && ['Delete', 'Backspace'].includes(e.key)) action('delete')
-    }
-    document.addEventListener('keydown', shortcuts)
-    return () => document.removeEventListener('keydown', shortcuts)
-  })
-  async function goProject(next) {
-    try {
-      await set('doc:' + p.id, { ...p, updated: Date.now() })
-    } catch {
-      notify('Could not save the current project. Check browser storage.')
+  const toggle = (k, n) => {
+    if (
+      !b[k].includes(n) &&
+      k !== 'template' &&
+      picks(b).filter((v) => v.k !== 'template').length >= 16
+    ) {
+      notify('Choose up to 16 subject and scene photos.')
       return
     }
-    current.current = next
-    setP(next)
-    history.current = blankHistory()
-    close()
-    setMenu('')
-    setTab('Create')
-    setMobile('poster')
+    const next = flip(b[k], n)
+    if (k === 'upload' && b[k].includes(n)) patch({ [k]: next, unused: [...(b.unused || []), n] })
+    else if (k === 'upload') patch({ [k]: next, unused: (b.unused || []).filter((o) => o !== n) })
+    else patch({ [k]: next })
   }
-  function action(type) {
-    if (type === 'done') return close()
-    if (type === 'duplicate')
-      return add({
-        ...layer,
-        role: layer.src || layer.shape ? 'sticker' : layer.role === 'plane' ? 'plane' : 'extra',
-        y: Math.min(0.94, layer.y + 0.08),
-      })
-    const layers = p.layers.slice(),
-      index = layers.findIndex((l) => l.id === selected)
-    if (index < 0) return
-    layers.splice(index, 1)
-    if (type === 'delete') {
-      if (layer.text !== undefined && layer.role !== 'extra')
-        layers.splice(index, 0, { ...layer, text: '' })
-      close()
-    } else layers.splice(Math.max(0, index + (type === 'up' ? 1 : -1)), 0, layer)
-    patch({ layers, ...(isScene(layer) && { rendered: '', lockScene: true }) })
-    if (type !== 'delete') notify(type === 'up' ? 'Moved forward' : 'Moved back')
-  }
-  function edit(id) {
-    select(id)
-    show('edit')
-  }
-  function add(l) {
-    const id = uid()
-    patch({ layers: [...current.current.layers, { ...l, id }] })
-    edit(id)
-  }
-  function addText() {
-    add(
-      textLayer('extra', 'Your text', 0.5, 0.48, 0.075, 0.91, '#ffffff', 'Modern', 800, {
-        shadow: true,
-      }),
-    )
-  }
-  function choose(id) {
-    if (id !== p.template) change(styleProject(applyTemplate(p, id), p.taste || 'Auto'))
-    select(null)
-    setTab('Create')
-    setMobile('poster')
-  }
-  function sceneThumb(k) {
-    const items = selectedItems(p, k)
-    if (!items.length) return <Plus />
-    const { preset, wear } = items[0]
-    return <img alt="" src={asset(k, preset, wear)} />
-  }
-  function setScene(k, i) {
-    const updates = { [k]: i, rendered: '', lockScene: true }
-    if (k === 'location') updates.background = ''
-    patch(updates)
-    close()
-  }
-  function upload(kind) {
-    uploadKind.current = kind
-    file.current.click()
-  }
-  async function receive(e) {
-    const input = e.target.files?.[0],
-      kind = uploadKind.current
-    e.target.value = ''
-    if (!input) return
+  async function retain(p) {
+    save('Saving…')
     try {
-      if (input.size > 16000000) throw Error()
-      const photo = await createImageBitmap(input)
-      const canvas = document.createElement('canvas'),
-        r = Math.min(1, 2200 / Math.max(photo.width, photo.height))
-      canvas.width = photo.width * r
-      canvas.height = photo.height * r
-      canvas.getContext('2d').drawImage(photo, 0, 0, canvas.width, canvas.height)
-      photo.close()
-      const src = canvas.toDataURL('image/webp', 0.95)
-      if (kind === 'background') {
-        patch({ background: src, rendered: '', location: -1, lockScene: true })
-        close()
-        setMobile('poster')
-      } else {
-        const logo = kind === 'logo'
-        const next = {
-          id: uid(),
-          role: kind,
-          src,
-          size: logo ? 0.14 : Math.min(0.47, (0.57 * canvas.width) / canvas.height),
-          x: logo ? 0.15 : 0.61,
-          y: logo ? 0.08 : 0.6,
-        }
-        patch({
-          layers: [
-            ...current.current.layers.filter((l) => !logo || !['brand', 'logo'].includes(l.role)),
-            next,
-          ],
-        })
-        edit(next.id)
-      }
+      await set('art:' + p.id, p)
+      save('Saved in My posters')
     } catch {
-      notify('Choose a JPG, PNG or WebP image under 16 MB.')
+      save('Storage unavailable. Download a copy.')
     }
   }
-  async function run(kind) {
-    if (busy) return
-    if (!p.prompt.trim()) {
-      notify('Describe your ad first.')
-      setTab('Create')
+  function update(o) {
+    const p = { ...post, ...o, updated: Date.now() }
+    if (o.brief) draft(o.brief)
+    show(p)
+    retain(p)
+  }
+  const start = () => {
+    resetLibrary((v) => v + 1)
+    draft(blank())
+    show(null)
+    setTab('template')
+    error('')
+    briefPage(false)
+    close()
+  }
+  function edit() {
+    show(null)
+    briefPage(true)
+  }
+  async function generate() {
+    if (controller.current) return
+    if (!b.prompt.trim()) {
+      error('Describe the ad you want before generating.')
+      document.getElementById('prompt')?.focus()
+      return
+    }
+    if (
+      config.provider !== 'studio' &&
+      !config.code &&
+      (!config.openai || (config.provider === 'claude' && !config.claude))
+    ) {
+      open('config')
       return
     }
     const ctrl = new AbortController()
     controller.current = ctrl
-    setBusy(
-      kind === 'poster'
-        ? 'Creating your poster…'
-        : kind === 'enhance'
-          ? 'Refining brief…'
-          : 'Writing ad copy…',
-    )
+    const timeout = setTimeout(() => ctrl.abort('timeout'), 230000)
     try {
-      const { target, result, local, image } = await generate(kind, p, config, ctrl.signal)
-      if (ctrl.signal.aborted) return
-      if (current.current !== p)
-        throw Error('The design changed. Generate again to use your latest edits.')
-      if (kind === 'variants') {
-        setVariants(result)
-        notify('')
-        show('variants')
-        return
+      error('')
+      setStatus('Preparing your references…')
+      const data = await payload(b, config.provider)
+      setStatus('Creating the scene and writing your ad…')
+      const headers = { 'Content-Type': 'application/json' }
+      if (config.provider !== 'studio') {
+        if (config.openai) headers['X-OpenAI-Key'] = config.openai
+        if (config.provider === 'claude' && config.claude) headers['X-Anthropic-Key'] = config.claude
+        if (config.code) headers['X-Access-Code'] = config.code
       }
-      if (kind === 'enhance') patch({ prompt: result })
-      else {
-        const doc = withCopy({ ...target, id: p.id }, result)
-        if (image) {
-          doc.rendered = image
-          await loadPhoto(image)
-        }
-        if (ctrl.signal.aborted || current.current !== p) return
-        change(doc)
-        if (kind === 'copy') {
-          setTab('Ad copy')
-        } else setMobile('poster')
+      const res = await fetch('/api/create', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(data),
+        signal: ctrl.signal,
+      })
+      const value = await res.json().catch(() => ({}))
+      if (!res.ok || !value.image || !value.copy)
+        throw Error(value.error || 'Image generation failed. Please try again.')
+      setStatus('Setting the typography…')
+      await photo(value.image)
+      ctrl.signal.throwIfAborted()
+      const t = templates[b.template[0]],
+        mode = b.styles[0] || (t ? treatment(t) : modes.includes(value.design) ? value.design : 'Modern')
+      const next = {
+        ...value,
+        id: crypto.randomUUID(),
+        updated: Date.now(),
+        name: value.copy.headline,
+        brief: b,
+        mode,
+        size: b.sizes[0],
+        position: b.position,
+        accent: accentFor(mode, t?.accent || value.highlight),
       }
-      notify(
-        (kind === 'enhance'
-          ? 'Prompt enhanced'
-          : kind === 'copy'
-            ? 'Ad copy updated'
-            : 'Poster created') +
-          (local ? ' · Local studio' : ' · ' + modelNames[availableModels(config).model]),
-      )
+      show(next)
+      retain(next)
     } catch (e) {
-      if (!ctrl.signal.aborted) notify(e.message)
+      if (ctrl.signal.reason !== 'cancel') {
+        const msg = ctrl.signal.aborted
+          ? 'Generation timed out. Please retry.'
+          : e.message === 'Failed to fetch'
+            ? 'Connection lost. Your brief is still here. Try again.'
+            : e.message || 'Check the reference photos and try again.'
+        if (post) notify(msg)
+        else {
+          error(msg)
+          document.getElementById('prompt')?.focus()
+        }
+      }
     } finally {
-      if (controller.current === ctrl) setBusy('')
+      clearTimeout(timeout)
+      setStatus('')
+      controller.current = null
     }
   }
-  async function saveFile() {
-    setPending(true)
-    try {
-      await exportPoster(p, format, mult)
-      close()
-      notify('Export ready')
-    } catch {
-      notify('Could not export. Try a smaller size.')
-    } finally {
-      setPending(false)
-    }
-  }
-  const status =
-    saved === 'Saved'
-      ? 'Saved in this browser'
-      : saved === 'Saving'
-        ? 'Saving…'
-        : 'Local storage unavailable'
-  const server = !!(config.remoteOpen || config.remoteClaude)
-  const local = availableModels(config).model === 'local'
-  const activeModel = local ? 'Local studio' : modelNames[config.model]
-  const switchMenu = (k) => setMenu(menu === k ? '' : k)
-  const sidebar = (
-    <>
-      <div className="tabs">
-        {['Create', 'Ad copy'].map((t, i) => (
-          <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
-            {i ? <SquarePen /> : <Sparkles />}
-            {t}
-          </button>
-        ))}
-      </div>
-      {tab === 'Create' ? (
-        <div className="form-scroll">
-          <div className="field">
-            <div className="heading">
-              <label htmlFor="brief">Ad prompt</label>
-              <button onClick={() => run('enhance')} className="link" disabled={!!busy}>
-                <WandSparkles /> Enhance
-              </button>
-            </div>
-            <div className="brief">
-              <textarea
-                maxLength={500}
-                value={p.prompt}
-                onChange={(e) => patch({ prompt: e.target.value }, 'prompt')}
-                id="brief"
-                placeholder="Describe your product, audience, offer and mood…"
-              />
-              <div className="heading">
-                <button onClick={() => show('image')} className="attach">
-                  <ImagePlus />
-                  Add image
-                </button>
-                <button
-                  className={'attach ' + (p.goal || p.business || p.audience ? 'has-goal' : '')}
-                  onClick={() => show('goals')}
-                >
-                  <Target />
-                  Goals
-                </button>
-                <small>{p.prompt.length}/500</small>
-              </div>
-            </div>
-          </div>
-          <div className="preferences">
-            <Select
-              title="Ad type"
-              label={p.type}
-              icon={typeIcons[types.indexOf(p.type)]}
-              value={types.indexOf(p.type)}
-              options={types}
-              onChange={(i) => patch({ type: types[i] })}
-            />
-            <div className="field">
-              <label htmlFor="style">Style</label>
-              <select
-                className="select"
-                id="style"
-                value={p.taste || 'Auto'}
-                onChange={(e) => change(styleProject(p, e.target.value))}
-              >
-                {tastes.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <Select
-            title="Poster size"
-            label={sizes[p.size][0]}
-            value={p.size}
-            options={sizes.map((s) => s[0])}
-            onChange={(i) => patch({ size: i })}
-          />
-          <div className="scenes">
-            <div className="heading">
-              <h3>Scene elements</h3>
-              <IconBtn
-                title="Reset scene"
-                icon={RefreshCw}
-                onClick={() => {
-                  const d = design(p.template)
-                  patch({
-                    ...Object.fromEntries(Object.keys(labels).map((k) => [k, d[k]])),
-                    rendered: '',
-                    background: '',
-                    lockScene: false,
-                    customScene: d.customScene,
-                    layers: [...d.layers.filter(isScene), ...p.layers.filter((l) => !isScene(l))],
-                  })
-                  notify('Scene reset')
-                }}
-              />
-            </div>
-            {Object.entries(labels).map(([k, title]) => (
-              <button className="scene-row" key={k} onClick={() => show(k)}>
-                <div className={'scene-thumb ' + k}>{sceneThumb(k)}</div>
-                <span>{title}</span>
-                <span className="choice">{sceneName(p, k)}</span>
-                <ChevronRight />
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div className="form-scroll copy-fields">
-          <div className="heading">
-            <h3>Poster text</h3>
-            <button className="link" disabled={!!busy} onClick={() => run('variants')}>
-              <WandSparkles />
-              Suggest copy
-            </button>
-          </div>
-          {['brand', 'hook', 'headline', 'sub', 'detail', 'caption', 'price', 'cta', 'legal'].map(
-            (key) => {
-              const l = p.layers.find((l) => l.role === key)
-              return l ? (
-                <label key={key}>
-                  {roles[key]}
-                  <input
-                    type="text"
-                    maxLength={key === 'legal' ? 200 : 90}
-                    placeholder={'Add ' + roles[key].toLowerCase()}
-                    value={l.text}
-                    onChange={(e) => modify({ text: e.target.value, hidden: false }, l.id)}
-                  />
-                </label>
-              ) : null
-            },
-          )}
-          <button className="secondary" onClick={() => upload('logo')}>
-            <ImagePlus />
-            Upload brand logo
-          </button>
-        </div>
-      )}
-      <div className="generate-panel">
-        <div className="ai-row">
-          <button title={'AI settings · ' + activeModel} onClick={() => show('settings')}>
-            <Aperture />
-            {config.model === 'auto' ? 'Auto model' : activeModel}
-            <ChevronDown />
-          </button>
-          <div className="relative">
-            <button onClick={() => switchMenu('language')} title="Copy language">
-              <Globe />
-              {p.language === 'Auto' ? 'Auto language' : p.language}
-              <ChevronDown />
-            </button>
-            {menu === 'language' && (
-              <div className="popover above">
-                {modes.map((m) => (
-                  <button
-                    key={m}
-                    onClick={() => {
-                      patch({ language: m })
-                      setMenu('')
-                    }}
-                  >
-                    {m === 'Auto' ? 'Match prompt' : m}
-                    {m === p.language && <Check />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-        <button
-          className="primary generate"
-          disabled={!!busy}
-          onClick={() => run(tab === 'Create' ? 'poster' : 'copy')}
-        >
-          {busy ? <LoaderCircle className="spin" /> : <Sparkles />}
-          {busy || (tab === 'Create' ? 'Generate poster' : 'Generate copy')}
-        </button>
-      </div>
-    </>
-  )
+  if (!ready) return null
   return (
-    <div
-      className={'app ' + (focus ? 'focus ' : '') + 'mobile-' + mobile}
-      onClick={(e) => {
-        if (!e.target.closest('.relative')) setMenu('')
-      }}
-    >
-      <input type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={receive} ref={file} />
+    <>
+      <a
+        className="skip"
+        href={post ? '#proof' : '#brief'}
+        onClick={() => {
+          if (!post) briefPage(true)
+        }}
+      >
+        Skip to {post ? 'poster' : 'creative brief'}
+      </a>
       <header>
-        <div className="logo">
-          <img src="/icon.svg" alt="" />
+        <div className="wordmark">
+          <img src="/icon.svg" alt="" width="34" height="34" />
           PromptAds
         </div>
-        <i />
-        <div className="relative name">
-          <button className="doc-name" onClick={() => switchMenu('doc')}>
-            <span>{p.name}</span>
-            <ChevronDown />
+        <div className="nav">
+          <button onClick={() => open('projects')}>
+            <FolderClosed size={18} />
+            My posters
           </button>
-          {menu === 'doc' && (
-            <div className="popover">
-              <button onClick={() => show('name')}>
-                <PencilLine />
-                Rename
-              </button>
-              <button onClick={() => goProject({ ...p, name: p.name + ' copy', id: uid() })}>
-                <Copy />
-                Duplicate
-              </button>
-              <button
-                onClick={() => goProject({ ...makeProject(), name: 'Untitled poster', prompt: '' })}
-              >
-                <Plus />
-                New poster
-              </button>
-              <button onClick={() => show('projects')}>
-                <FolderClosed />
-                My projects
-              </button>
-              <button onClick={() => show('settings')}>
-                <Settings2 />
-                AI settings
-              </button>
-            </div>
-          )}
-        </div>
-        <span aria-label={status} title={status} className="status">
-          {saved === 'Unavailable' ? <CloudOff /> : <CloudCheck />}
-        </span>
-        <div className="spacer" />
-        <div className="line undo">
-          <IconBtn title="Undo" icon={Undo2} disabled={!hist.past.length} onClick={() => undo()} />
-          <IconBtn title="Redo" icon={Redo2} disabled={!hist.future.length} onClick={() => undo(true)} />
-        </div>
-        <i />
-        <button className="projects-btn" onClick={() => show('projects')}>
-          <FolderClosed />
-          My projects
-        </button>
-        <button className="export" onClick={() => show('export')}>
-          <Download />
-          Export
-        </button>
-        <div className="relative account">
-          <button className="avatar" aria-label="Workspace menu" onClick={() => switchMenu('account')}>
-            <img src="/images/model4.webp" alt="" />
+          <button className="icon" aria-label="AI settings" onClick={() => open('config')}>
+            <Settings2 size={19} />
           </button>
-          {menu === 'account' && (
-            <div className="popover right">
-              <button onClick={() => show('settings')}>
-                <Settings2 />
-                AI settings
-              </button>
-              <button onClick={() => show('help')}>
-                <HelpCircle />
-                Studio guide
-              </button>
-              <button onClick={() => show('projects')}>
-                <FolderClosed />
-                My projects
-              </button>
-            </div>
-          )}
+          <button
+            className="outline"
+            aria-label="New poster"
+            onClick={() =>
+              post || JSON.stringify(b) === JSON.stringify(blank()) ? start() : open('new')
+            }
+          >
+            <Plus size={17} />
+            <span>New poster</span>
+          </button>
         </div>
       </header>
-      <div className="desktop">
-        <aside className="left">{sidebar}</aside>
-        <Studio
-          {...{ p, addText, selected, change, busy, edit, focus, setFocus }}
-          open={show}
-          setSelected={select}
-          cancel={() => {
-            controller.current.abort()
-            setBusy('')
-          }}
-        />
-        <aside className="right-panel">
-          <TemplateList p={p} choose={choose} />
-        </aside>
-      </div>
-      <nav className="mobile-nav">
-        {[
-          ['poster', 'Poster', RectangleVertical],
-          ['create', 'Create', WandSparkles],
-          ['copy', 'Ad copy', SquarePen],
-          ['templates', 'Templates', Grid2X2],
-        ].map(([key, title, Pic]) => (
-          <button
-            key={key}
-            className={mobile === key ? 'on' : ''}
-            onClick={() => {
-              setMobile(key)
-              setTab(key === 'copy' ? 'Ad copy' : 'Create')
-            }}
-          >
-            <Pic />
-            {title}
-          </button>
-        ))}
-      </nav>
-      {modal && (
-        <Dialog title={titles[modal]} close={close} wide={modal === 'projects' || modal in presets}>
-          {['character', 'wardrobe', 'props'].includes(modal) && (
-            <Picker
-              p={p}
-              kind={modal}
-              apply={(next) => {
-                change({ ...next, lockScene: true })
-                close()
-                setMobile('poster')
-              }}
-            />
-          )}
-          {modal === 'location' && (
-            <div className="preset-grid picker-grid">
-              {[-1, ...presets[modal].map((_, i) => i)]
-                .filter((i) => modal !== 'wardrobe' || i !== -1)
-                .map((i) => (
-                  <button
-                    key={i}
-                    className={p[modal] === i ? 'selected' : ''}
-                    onClick={() => setScene(modal, i)}
-                  >
-                    <div className={'preset ' + modal}>
-                      {i < 0 ? <CircleSlash /> : <img src={asset(modal, i, p.wardrobe)} alt="" />}
-                      {p[modal] === i && (
-                        <span className="check">
-                          <Check size={14} />
-                        </span>
-                      )}
-                    </div>
-                    {i < 0 ? 'None' : sceneName({ ...p, [modal]: i }, modal)}
-                  </button>
-                ))}
-            </div>
-          )}
-          {modal === 'goals' && (
-            <form
-              className="stack"
-              onSubmit={(e) => {
-                e.preventDefault()
-                patch(goalDraft)
-                close()
-              }}
-            >
-              <label>
-                What should people do?
-                <select
-                  value={goalDraft.goal}
-                  onChange={(e) => setGoalDraft({ ...goalDraft, goal: +e.target.value })}
-                >
-                  {goals.map(([title], i) => (
-                    <option key={title} value={i}>
-                      {title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Brand or business
-                <input
-                  value={goalDraft.business}
-                  maxLength={48}
-                  placeholder="e.g. Siam Dental"
-                  onChange={(e) => setGoalDraft({ ...goalDraft, business: e.target.value })}
-                />
-              </label>
-              <label>
-                Target audience
-                <input
-                  value={goalDraft.audience}
-                  maxLength={100}
-                  placeholder="e.g. Families in Bangkok"
-                  onChange={(e) => setGoalDraft({ ...goalDraft, audience: e.target.value })}
-                />
-              </label>
-              <p>
-                These preferences guide the next generation and stay with this project when you switch
-                templates.
-              </p>
-              <button className="primary">Save goals</button>
-            </form>
-          )}
-          {modal === 'variants' && (
-            <div className="stack compact">
-              {variants.map((option, i) => (
-                <button
-                  key={i}
-                  className="option variation"
-                  onClick={() => {
-                    change(withCopy(p, option))
-                    close()
-                    setMobile('poster')
-                  }}
-                >
-                  <div className="mini-poster">
-                    <Poster project={withCopy(p, option)} small />
-                  </div>
-                  <div>
-                    <small>{option.hook}</small>
-                    <strong>{option.headline}</strong>
-                    <p>{option.sub}</p>
-                    <small>{[option.price, option.cta].filter(Boolean).join(' · ')}</small>
-                  </div>
-                  <ChevronRight />
-                </button>
-              ))}
-              <p>
-                {local ? 'Local studio' : modelNames[availableModels(config).model]} · Select a
-                suggestion to apply it to this poster.
-              </p>
-            </div>
-          )}
-          {modal === 'edit' && layer && (
-            <LayerEditor l={layer} modify={modify} action={action} back={() => show('layers')} />
-          )}
-          {modal === 'layers' && (
-            <div className="stack compact">
-              {[...p.layers]
-                .reverse()
-                .filter((l) => !(p.rendered && isScene(l)) && (l.text !== '' || l.src || l.shape))
-                .map((l) => (
-                  <button className="option" key={l.id} onClick={() => edit(l.id)}>
-                    {l.hidden ? <EyeOff /> : l.text ? <Type /> : l.src ? <ImageIcon /> : <Shapes />}
-                    <span>{l.text || (isScene(l) ? presets[l.role][l.preset] : roles[l.role])}</span>
-                    <ChevronRight />
-                  </button>
-                ))}
-              <button className="option" onClick={() => upload('background')}>
-                <ImagePlus />
-                Replace background
-              </button>
-              <button className="secondary" onClick={addText}>
-                <Plus />
-                New text layer
-              </button>
-            </div>
-          )}
-          {modal === 'image' && (
-            <div className="stack compact">
-              <button className="option" onClick={() => upload('product')}>
-                <Package />
-                Product or photo <ChevronRight />
-              </button>
-              <button className="option" onClick={() => upload('logo')}>
-                <SwatchBook />
-                Brand logo <ChevronRight />
-              </button>
-              <button className="option" onClick={() => upload('background')}>
-                <ImageIcon />
-                Replace background <ChevronRight />
-              </button>
-              <p>
-                JPG, PNG or WebP up to 16 MB. Uploads stay in this browser and can be moved and resized
-                on your poster.
-              </p>
-            </div>
-          )}
-          {modal === 'elements' && (
-            <div className="stack">
-              <div className="preset-grid">
-                {['star', 'circle', 'box', 'line'].map((shape) => (
-                  <button
-                    key={shape}
-                    onClick={() =>
-                      add({ shape, role: 'sticker', x: 0.3, y: 0.56, size: 0.21, color: '#ffce32' })
-                    }
-                  >
-                    <div className="preset">
-                      <span className={'shape ' + shape} />
-                    </div>
-                    {shape === 'star'
-                      ? 'Burst'
-                      : shape === 'box'
-                        ? 'Square'
-                        : shape[0].toUpperCase() + shape.slice(1)}
-                  </button>
-                ))}
-              </div>
-              <h3>Photo cutouts</h3>
-              <div className="preset-grid">
-                {presets.props.map((name, i) => (
-                  <button
-                    key={name}
-                    onClick={() =>
-                      add({ role: 'sticker', src: asset('props', i), x: 0.3, y: 0.59, size: 0.33 })
-                    }
-                  >
-                    <div className="preset props">
-                      <img src={asset('props', i)} alt="" />
-                    </div>
-                    {name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {modal === 'name' && (
-            <form
-              className="stack"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (name.trim()) {
-                  patch({ name: name.trim() })
-                  close()
-                }
-              }}
-            >
-              <input
-                autoFocus
-                value={name}
-                aria-label="Project name"
-                maxLength={60}
-                onChange={(e) => setName(e.target.value)}
-              />
-              <button className="primary" disabled={!name.trim()}>
-                Save name
-              </button>
-            </form>
-          )}
-          {modal === 'projects' && (
-            <div className="stack">
-              <button
-                className="secondary"
-                onClick={() => goProject({ ...makeProject(), name: 'Untitled poster', prompt: '' })}
-              >
-                <Plus />
-                New poster
-              </button>
-              <div className="project-grid">
-                {[p, ...projects].map((doc) => (
-                  <div key={doc.id}>
-                    <button
-                      className="project"
-                      aria-label={doc.name}
-                      onClick={() => (doc === p ? close() : goProject(doc))}
-                    >
-                      <div>
-                        <Poster project={doc} small />
-                      </div>
-                      <span>{doc.name}</span>
-                    </button>
-                    {doc === p ? (
-                      <small>Current poster</small>
-                    ) : confirmId === doc.id ? (
-                      <button
-                        className="link"
-                        onClick={async () => {
-                          await del('doc:' + doc.id)
-                          setProjects(projects.filter((x) => x.id !== doc.id))
-                          setConfirmId('')
-                        }}
-                      >
-                        Confirm delete
-                      </button>
-                    ) : (
-                      <button className="text-btn tiny" onClick={() => setConfirmId(doc.id)}>
-                        <Trash2 />
-                        Delete
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-              <p>Projects and uploads are saved in this browser on this device.</p>
-            </div>
-          )}
-          {modal === 'export' && (
-            <div className="stack">
-              <div className="export-preview">
-                <Poster project={p} small />
-              </div>
-              <div className="format-group">
-                <h3>Format</h3>
-                <div className="line format-options">
-                  {['PNG', 'JPG', 'PDF', 'ZIP'].map((f) => (
-                    <button
-                      key={f}
-                      className={'secondary ' + (format === f ? 'on' : '')}
-                      onClick={() => setFormat(f)}
-                    >
-                      {f}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {format === 'ZIP' ? (
-                <p>
-                  All six social sizes as individual PNG files, from Instagram posts to landscape
-                  banners.
-                </p>
-              ) : (
-                <label>
-                  Resolution
-                  <select value={mult} onChange={(e) => setMult(+e.target.value)}>
-                    {(p.size === 6 ? [1] : [1, 2]).map((s) => (
-                      <option key={s} value={s}>
-                        {s}× · {sizes[p.size][2] * s} × {sizes[p.size][3] * s} px
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <button className="primary" onClick={saveFile} disabled={pending}>
-                {pending ? <LoaderCircle className="spin" /> : <Download />}Download {format}
-              </button>
-            </div>
-          )}
-          {modal === 'settings' && (
-            <div className="stack settings">
-              <label>
-                Copy model
-                <select
-                  value={draft.model}
-                  onChange={(e) => setDraft({ ...draft, model: e.target.value })}
-                >
-                  {Object.entries(modelNames).map(([k, t]) => (
-                    <option value={k} key={k}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p>
-                Auto uses GPT-6.3 Astra or Claude when connected. Local studio uses preset artwork and
-                rule-based copy without API charges.
-              </p>
-              {server && (
-                <label>
-                  Workspace access code
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    value={draft.passcode}
-                    onChange={(e) => setDraft({ ...draft, passcode: e.target.value })}
-                  />
-                </label>
-              )}
-              {[
-                ['openai', 'OpenAI'],
-                ['anthropic', 'Anthropic'],
-              ].map(([key, t]) => (
-                <label key={key}>
-                  {t} API key
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    value={draft[key]}
-                    placeholder={
-                      draft[key === 'openai' ? 'remoteOpen' : 'remoteClaude']
-                        ? 'Workspace key available'
-                        : 'Optional · session only'
-                    }
-                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value.trim() })}
-                  />
-                </label>
-              ))}
-              <label className="toggle">
-                <input
-                  type="checkbox"
-                  checked={draft.images}
-                  disabled={!(draft.openai || draft.remoteOpen) || draft.model === 'local'}
-                  onChange={(e) => setDraft({ ...draft, images: e.target.checked })}
-                />
-                Generate a new photo with GPT Image
-              </label>
-              <p>
-                Online generation sends your brief and selected preset references through this app to the
-                selected provider. Usage is billed by the provider. Personal keys stay in memory until
-                reload.
-              </p>
-              <button
-                className="primary"
-                onClick={() => {
-                  setConfig(draft)
-                  close()
-                }}
-              >
-                Apply settings
-              </button>
-            </div>
-          )}
-          {modal === 'help' && (
-            <div className="stack guide">
-              <h3>1. Pick a starting point</h3>
-              <p>
-                Choose a template, size and scene. The poster updates as you work. Add your own images
-                with Image.
-              </p>
-              <h3>2. Write a brief</h3>
-              <p>
-                Include the offer, brand and target audience. Select a language or let Auto follow your
-                prompt. Generate poster replaces the copy. In local mode, it can also match your brief to
-                a template.
-              </p>
-              <h3>3. Make it yours</h3>
-              <p>
-                Click text to style it or drag it to reposition. Ad copy lets you edit several fields.
-                Review all prices, claims and fine print before exporting.
-              </p>
-              <button className="secondary" onClick={() => show('settings')}>
-                <Settings2 />
-                AI settings
-              </button>
-            </div>
-          )}
-          {toast && (
-            <div className="modal-toast" role="status">
-              {toast}
-            </div>
-          )}
-        </Dialog>
-      )}
-      {busy && mobile !== 'poster' && (
-        <button
-          className="mobile-cancel"
-          onClick={() => {
-            controller.current.abort()
-            setBusy('')
-          }}
-        >
-          Cancel generation
-        </button>
-      )}
-      {toast && !modal && (
-        <div className="toast" role="status" onClick={() => notify('')}>
-          {toast}
+      {post ? (
+        <Result {...{ post, update, edit, generate, notify, saveState }} />
+      ) : (
+        <div className={'work ' + (mobile ? 'withBrief' : '')}>
+          <Library
+            key={generation}
+            {...{ b, toggle, patch, tab, setTab, notify }}
+            showBrief={() => briefPage(true)}
+          />
+          <Brief
+            {...{ b, patch, toggle, open, config, generate, issue }}
+            back={() => briefPage(false)}
+          />
         </div>
       )}
-    </div>
+      {modal === 'review' && <Review {...{ b, patch, toggle, close }} />}
+      {modal === 'size' && <Sizes {...{ b, patch, close }} />}
+      {modal === 'direction' && <Direction {...{ b, patch, close }} />}
+      {modal === 'config' && <Config {...{ config, close }} change={setConfig} />}
+      {modal === 'new' && (
+        <Dialog heading="Start a new poster?" close={close}>
+          <p>This will clear your current brief. Your saved posters will stay in My posters.</p>
+          <div className="between">
+            <button className="outline" onClick={close}>
+              Cancel
+            </button>
+            <button className="primary compact" onClick={start}>
+              New poster
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {modal === 'projects' && (
+        <Gallery
+          notify={notify}
+          close={close}
+          choose={(p) => {
+            draft(p.brief)
+            show(p)
+            save('Saved in My posters')
+            error('')
+            close()
+          }}
+        />
+      )}
+      {status && (
+        <Dialog
+          className="loading"
+          heading="Generating poster"
+          close={() => controller.current?.abort('cancel')}
+        >
+          <LoaderCircle className="spin" size={32} />
+          <p aria-live="polite">
+            {status}
+            <small>Detailed scenes can take a minute or more.</small>
+          </p>
+          <button className="outline" onClick={() => controller.current?.abort('cancel')}>
+            Cancel
+          </button>
+        </Dialog>
+      )}
+      {toast && (
+        <button className="toast" role="status" onClick={() => notify('')}>
+          {toast}
+          <X size={15} />
+        </button>
+      )}
+    </>
   )
 }
-const container = document.getElementById('root')
-const root = (container.__promptAdsRoot ||= createRoot(container))
-root.render(<App />)
+createRoot(document.getElementById('root')).render(<App />)

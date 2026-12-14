@@ -1,180 +1,146 @@
 import { chromium } from 'playwright'
 import { existsSync, readFileSync } from 'node:fs'
+import { unzipSync } from 'fflate'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
   executablePath:
     process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
 })
-const page = await browser.newPage({ viewport: { width: 1366, height: 850 } })
-const messages = []
-page.on('pageerror', (e) => {
-  console.error(e)
-  messages.push(e.message)
-})
-page.on('console', (e) => {
-  if (e.type() === 'error') {
-    console.log(e.text())
-    messages.push(e.text())
-  }
-})
-page.setDefaultTimeout(5000)
-const click = (name) =>
-  page
-    .getByRole('button', { name, exact: typeof name === 'string' })
-    .first()
-    .click()
-const pause = (n = 300) => page.waitForTimeout(n)
-const exists = (selector) => page.locator(selector).first().waitFor({ state: 'visible' })
-const snap = async (slug) => {
-  await pause()
-  await page.screenshot({ path: '/tmp/pa-' + slug + '.png' })
-}
-const download = async (format) => {
-  await click('Export')
-  await click(format)
-  const saved = page.waitForEvent('download')
-  await click('Download ' + format)
-  const doc = await saved
-  console.log('Exported', doc.suggestedFilename())
-  return readFileSync(await doc.path())
-}
+const url = process.env.PROMPTADS_URL || 'http://localhost:3000'
+const errors = []
 try {
-  await page.goto(process.env.PROMPTADS_URL || 'http://localhost:3000')
-  await page.waitForSelector('.canvas canvas[width="1080"]')
-  await click('Character Mina')
-  await page.getByRole('checkbox', { name: 'Krit' }).click()
-  await snap('pick')
-  await click('Apply selection')
-  await click(/Wardrobe /)
-  await click('Denim jacket')
-  await click('Location Phuket beach')
-  await click('Shopping mall')
-  await click('Props Straw hat')
-  await page.getByRole('checkbox', { name: 'Shopping bags' }).click()
-  await click('Apply selection')
-  await snap('scene')
-  await click('Undo')
-  await exists('[title="Redo"]:not(:disabled)')
-  await click('Redo')
-  await click('Reset scene')
-  await click(/Poster size,/)
-  await click(/Facebook Post/)
-  await snap('wide')
-  await click(/Poster size,/)
-  await click(/Story \/ Reel/)
-  await snap('story')
-  await click(/Poster size,/)
-  await click(/Instagram Square/)
-  await snap('square')
-  const archive = await download('ZIP')
-  const { unzipSync } = await import('fflate')
-  const files = unzipSync(archive)
-  assert.equal(Object.keys(files).length, 6)
-  for (const [name, data] of Object.entries(files))
-    assert(
-      name.endsWith(
-        Buffer.from(data).readUInt32BE(16) + 'x' + Buffer.from(data).readUInt32BE(20) + '.png',
-      ),
-    )
-  const png = await download('PNG')
-  assert.equal(png.readUInt32BE(16), 1080)
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true })
+  page.setDefaultTimeout(8000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  const checkbox = (name) => page.getByRole('checkbox', { name, exact: true })
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const click = async (name) => button(name).click()
+  await page.goto(url)
+  await checkbox('Rose Glow').waitFor()
+  assert.equal(await page.locator('.tile').count(), 70)
+  await click('Generate poster')
+  await page.getByRole('alert').waitFor()
+  await checkbox('Brew Bar').click()
+  await checkbox('Rose Glow').click()
+  for (const [tab, names] of [
+    ['Characters', ['Beam', 'Mint']],
+    ['Wardrobe', ['Barista apron', 'Silk blouse']],
+    ['Locations', ['Shopping mall', 'Paris café']],
+    ['Props', ['Iced coffee', 'Gift box']],
+  ]) {
+    await click(tab)
+    await page.locator('.reco').first().waitFor()
+    for (const n of names) {
+      await checkbox(n).click()
+      assert.equal(await checkbox(n).getAttribute('aria-checked'), 'true')
+    }
+  }
+  await click('Uploads')
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(['public/images/item7.webp', 'public/images/prop6.webp'])
+  await checkbox('prop6.webp').waitFor()
+  await checkbox('prop6.webp').click()
+  await checkbox('prop6.webp').click()
+  await click('Review')
+  await page.getByLabel('Gift box image type').selectOption('Graphic')
+  await page.getByLabel('Use prop6.webp as').first().selectOption('Style')
+  await click('Done')
+  await checkbox('Graphic').click()
+  await page.getByRole('button', { name: /Output size/ }).click()
+  for (const c of (await page.locator('dialog .list button').all()).slice(1)) await c.click()
+  await click('Use 7 sizes')
+  await page.getByRole('button', { name: /Art direction/ }).click()
+  await click('Editorial')
+  await click('Luxury')
+  await page.locator('dialog').getByRole('button', { name: 'Branding' }).click()
+  await page.locator('input[name="offer"]').fill('฿79')
+  await click('Done')
+  await page.locator('#prompt').fill('ร้านกาแฟกลางห้าง บาริสต้าส่งกาแฟให้ลูกค้า')
+  assert.equal(await page.locator('canvas').count(), 0)
+  let calls = []
+  await page.route('**/api/create', (route) => {
+    const data = route.request().postDataJSON()
+    calls.push(data)
+    if (calls.length === 1)
+      return route.fulfill({ status: 502, json: { error: 'Image provider failed' } })
+    const image =
+      'data:image/webp;base64,' + readFileSync('public/images/Photorealistic.webp').toString('base64')
+    return route.fulfill({
+      status: 200,
+      json: {
+        image,
+        copy: {
+          brand: 'Mellow',
+          headline: 'หอมเข้มเต็มแก้ว',
+          sub: 'กาแฟเย็น',
+          price: '฿79',
+          cta: 'แวะมาลอง',
+          hook: 'กาแฟใหม่',
+        },
+      },
+    })
+  })
+  await click('Generate poster')
+  await page.getByText('Image provider failed').waitFor()
+  assert.equal(await page.locator('.tray button').count(), 12)
+  assert.equal(await page.locator('canvas').count(), 0)
+  await click('Generate poster')
+  await page.locator('canvas[width="950"]').waitFor()
+  const { brief, references } = calls.at(-1)
+  assert.equal(brief.language, 'Thai')
+  assert.match(brief.medium, /Graphic/)
+  assert.match(
+    brief.scene,
+    /Barista apron.*Mint.*Silk blouse.*Shopping mall.*Paris café.*Iced coffee.*Gift box/,
+  )
+  assert.match(brief.appearance, /Gift box as Graphic/)
+  assert.match(brief.inspiration, /Brew Bar.*Rose Glow/)
+  assert.match(brief.style, /Editorial.*Luxury/)
+  assert.equal(references.length, 4)
+  for (const ref of references) assert.equal(Buffer.from(ref, 'base64').readUInt16BE(0), 0xffd8)
+  await page.getByLabel('Headline', { exact: true }).fill('พิเศษสำหรับคุณ')
+  await click('Luxury')
+  await click('16:9')
+  await page.getByLabel('Text placement').selectOption('bottom')
+  await page.waitForTimeout(200)
+  await page.screenshot({ path: '/tmp/layout-result.jpg' })
+  const dl = async (btn = 'Download') => {
+    const [d] = await Promise.all([page.waitForEvent('download', { timeout: 45000 }), click(btn)])
+    return readFileSync(await d.path())
+  }
+  const png = await dl()
+  assert.equal(png.readUInt32BE(16), 1920)
   assert.equal(png.readUInt32BE(20), 1080)
-  await click('Use Rose Glow')
-  await click('Ad copy')
-  await page.getByLabel('Headline', { exact: true }).fill('Bloom')
-  await click('Suggest copy')
-  await exists('dialog .variation')
-  assert.equal(await page.locator('.variation').count(), 3)
-  await snap('variants')
-  await page.locator('.variation').nth(1).click()
-  await click('Create')
-  await page.locator('#brief').fill('โปรโมชั่นเบอร์เกอร์ ลด 20%')
-  await click('Generate poster')
-  await snap('thai')
-  await click('Ad copy')
-  assert.equal(await page.getByLabel('Offer', { exact: true }).inputValue(), 'ลด 20%')
-  await click('Create')
-  await click('Enhance')
-  assert((await page.locator('#brief').inputValue()).includes('สัดส่วน'))
-  await click('Text')
-  await page.getByRole('dialog').locator('textarea').fill('Test text')
-  await click('Done')
-  await click('Layers')
-  await click('Test text')
-  await click('Duplicate layer')
-  await click('Delete layer')
-  await click('Image')
-  await click('Brand logo')
-  await page.locator('input[type=file]').setInputFiles('public/images/item1.webp')
-  await exists('dialog[open]')
-  await click('Done')
-  await click('Elements')
-  await click('Burst')
-  await click('Done')
-  const jpg = await download('JPG')
-  assert.equal(jpg.readUInt16BE(), 0xffd8)
-  await click(/Poster size,/)
-  await click(/A4 Print/)
-  const pdf = await download('PDF')
-  assert(pdf.subarray(0, 5).toString() === '%PDF-')
-  await click('My projects')
-  await click('New poster')
-  await exists('button.doc-name:has-text("Untitled poster")')
-  await page.locator('#brief').fill('Matcha latte for ฿120')
-  await click('Generate poster')
-  await pause(450)
+  await click('4:5')
+  await page.getByLabel('Text placement').selectOption('clean')
+  await page.getByLabel('File format').selectOption('JPG')
+  assert.equal((await dl()).readUInt16BE(0), 0xffd8)
+  await page.getByLabel('Text placement').selectOption('top')
+  await page.getByLabel('File format').selectOption('PDF')
+  assert.equal((await dl()).subarray(0, 4).toString(), '%PDF')
+  const zip = unzipSync(await dl('Download all 7 sizes as ZIP'))
+  assert.equal(Object.keys(zip).length, 7)
+  for (const [k, d] of Object.entries(zip)) {
+    const img = Buffer.from(d)
+    assert.ok(k.includes(img.readUInt32BE(16) + 'x' + img.readUInt32BE(20)))
+  }
+  assert.equal(calls.length, 2)
+  await click('Edit brief')
+  assert.equal(await page.locator('.tray button').count(), 12)
   await page.reload()
-  await exists('[title="Matcha Mood"][aria-pressed="true"]')
-  await click('My projects')
-  await snap('projects')
-  await click('Burger Blast')
-  await exists('button.doc-name:has-text("Burger Blast")')
-  await click('Search templates')
-  await page.getByRole('searchbox').fill('Japan')
-  await click('Use Spring in Japan')
-  await click('Close search')
-  await click('Auto model')
-  await snap('settings')
-  await click('Apply settings')
-  const box = await page.locator('.canvas').boundingBox()
-  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.27)
-  await exists('dialog textarea')
-  await click('Done')
-  await click('My projects')
+  await page.locator('.tray').waitFor()
+  assert.equal(await page.locator('.tray button').count(), 12)
+  await click('My posters')
+  await page.locator('.saved button').first().click()
+  assert.equal(await page.getByLabel('Headline', { exact: true }).inputValue(), 'พิเศษสำหรับคุณ')
   await click('New poster')
-  await click('Use Family Hospital')
-  await click('Goals')
-  await page.getByLabel('What should people do?').selectOption('2')
-  await page.getByLabel('Brand or business').fill('Vita')
-  await page.getByLabel('Target audience').fill('ครอบครัว')
-  await click('Save goals')
-  await page.getByLabel('Style', { exact: true }).selectOption('Professional')
-  await click('Props Add')
-  await page.getByRole('checkbox', { name: 'Stethoscope' }).click()
-  await page.getByRole('checkbox', { name: 'Heart' }).click()
-  await click('Apply selection')
-  await page.locator('#brief').fill('โรงพยาบาล เปิดจองโปรแกรมตรวจสุขภาพ ราคา 999 บาท')
-  await click('Generate poster')
-  await snap('family')
-  await click('Ad copy')
-  assert.equal(await page.getByLabel('Brand', { exact: true }).inputValue(), 'Vita')
-  assert.equal(await page.getByLabel('Call to action', { exact: true }).inputValue(), 'จองเลย')
-  assert.equal(await page.getByLabel('Offer', { exact: true }).inputValue(), '999 บาท')
-  await click('Create')
-  await page.setViewportSize({ width: 390, height: 844 })
-  await click('Create')
-  await snap('mobile')
-  await click('Templates')
-  await click('Use Summer Escape')
-  await click('Ad copy')
-  await page.getByLabel('Headline', { exact: true }).fill('ทดลอง')
-  await click('Poster')
-  await snap('edit')
-  assert.deepEqual(messages, [])
-  console.log('Passed studio checks')
-} catch (e) {
-  await snap('failure')
-  throw e
+  await checkbox('Rose Glow').waitFor()
+  assert.equal(await page.locator('.tray button').count(), 0)
+  assert.deepEqual(errors, [])
+  console.log(
+    'Passed all selections, two uploads, retry, scene, all 7 sizes, edits, PNG/JPG/PDF/ZIP and saved projects.',
+  )
 } finally {
   await browser.close()
 }

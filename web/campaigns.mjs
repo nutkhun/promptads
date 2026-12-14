@@ -69,11 +69,11 @@ export function campaignLayers(t, L) {
     cta(t.price ? 0.775 : 0.5, 0.841),
     detail(0.075, 0.928, { ...left, max: 0.86 }),
   ]
-  const badge = [
-    label(0.169, 0.698, { angle: -8, color: B }),
-    price(0.18, 0.748, 0.067, { angle: -8, color: B, max: 0.222 }),
-    cta(0.77, 0.864),
-    detail(0.5, 0.927),
+  const menuPrice = [
+    label(0.07, 0.812, { left: true, size: 0.023 }),
+    price(0.065, 0.866, 0.087, { left: true, max: 0.34, font: 'Elegant', weight: 400 }),
+    cta(0.776, 0.862, { fill: null, color: W, arrow: true }),
+    detail(0.066, 0.927, { left: true, max: 0.86 }),
   ]
   const list = {
     couture: [
@@ -178,21 +178,21 @@ export function campaignLayers(t, L) {
       hook(0.5, 0.126, 0.048, { font: 'Marker', tracked: false, outline: B, angle: -5, color: A }),
       head(0.5, 0.233, 0.129, { angle: -5, color: A, outline: B, depth: B, rim: W }),
       sub(0.5, 0.352, { ...fl, size: 0.04, angle: -3 }),
-      ...badge,
+      ...menuPrice,
     ],
     feast: [
       brand(0.5, 0.056),
       head(0.5, 0.176, 0.14, { angle: -5, italic: true, color: A, depth: '#d9220b', outline: B }),
       sub(0.5, 0.3, { angle: -4 }),
       hook(0.5, 0.372, 0.026, { ...fl, angle: -4 }),
-      ...badge,
+      ...menuPrice,
     ],
     market: [
       brand(0.082, 0.063, left),
       head(0.071, 0.179, 0.123, { ...left, angle: -4, outline: W, depth: B }),
       sub(0.073, 0.269, { ...left }),
       hook(0.076, 0.338, 0.027, { ...ribbon, ...left }),
-      ...badge,
+      ...menuPrice,
     ],
   }
   const layers = [...list[a], legal]
@@ -235,7 +235,6 @@ export function art(ctx, w, h, t, p, front, wide) {
     ctx.arc(x, y, r, 0, 2 * Math.PI)
     ctx.fill()
   }
-  const hasPrice = p.layers.some((l) => l.role === 'price' && l.text && !l.hidden)
   if (!front) {
     if (wide)
       gradient(
@@ -344,32 +343,16 @@ export function art(ctx, w, h, t, p, front, wide) {
       }
     }
     if (['pop', 'feast', 'market'].includes(a)) {
-      path('M0 .875 Q.385 .791 1 .85V1H0Z', c)
-      path('M0 .887 Q.385 .80 1 .862V1H0Z', b)
-      if (hasPrice) {
-        ctx.save()
-        ctx.translate(0.174, 0.73)
-        ctx.scale(1, W / h)
-        ctx.beginPath()
-        for (let i = 0; i < 48; i++) {
-          const theta = (i * Math.PI) / 24
-          const r = i % 2 ? 0.145 : 0.163
-          ctx.lineTo(r * Math.cos(theta), r * Math.sin(theta))
-        }
-        ctx.closePath()
-        ctx.fillStyle = white
-        ctx.fill()
-        ctx.scale(0.929, 0.929)
-        dot(0, 0, 0.155, c)
-        ctx.restore()
-      }
-      for (let i = 0; i < 3; i++) {
-        ctx.save()
-        ctx.translate(0.902, 0.121)
-        ctx.rotate(0.36 + i * 0.56)
-        path('M0 -.023L-.007 -.052Q0 -.066 .007 -.052Z', c)
-        ctx.restore()
-      }
+      gradient([
+        [0, b + '00'],
+        [0.66, b + '00'],
+        [0.79, b + 'a0'],
+        [0.92, b + 'ee'],
+        [1, b],
+      ])
+      line(0.066, 0.777, 0.869, c + '98')
+      line(0.066, 0.776, 0.105, c)
+      line(0.658, 0.888, 0.26, c)
     }
   }
   ctx.restore()

@@ -1,4 +1,6 @@
-import { render } from './render.mjs'
+import { paint } from './artwork.mjs'
+const render = async (canvas, p, w) =>
+  p.image ? paint(canvas, p, w) : (await import('./render.mjs')).render(canvas, p, w)
 import { sizes } from './templates.mjs'
 
 const toBlob = (canvas, format) =>
@@ -25,7 +27,7 @@ export async function exportPoster(project, format, mult) {
     const { zipSync } = await import('fflate')
     const files = {}
     for (const [size, [label, , width, height]] of sizes.entries()) {
-      if (label === 'A4 Print') continue
+      if (project.brief ? !project.brief.sizes.includes(size) : label === 'A4 Print') continue
       await render(canvas, { ...project, size })
       const image = await toBlob(canvas, 'PNG')
       files[label.replaceAll(' / ', '-') + '-' + width + 'x' + height + '.png'] = new Uint8Array(
@@ -34,7 +36,7 @@ export async function exportPoster(project, format, mult) {
     }
     download(
       new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' }),
-      filename + '-social.zip',
+      filename + '-posters.zip',
     )
     return
   }
