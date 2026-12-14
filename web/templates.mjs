@@ -1,3 +1,7 @@
+import { campaigns } from './catalog.mjs'
+import { campaignLayers } from './campaigns.mjs'
+import { arrange, outfit } from './scene.mjs'
+export { presets, asset, sceneName } from './scene.mjs'
 export const sizes = [
   ['Instagram Portrait', '4:5', 1080, 1350],
   ['Instagram Square', '1:1', 1080, 1080],
@@ -8,28 +12,6 @@ export const sizes = [
   ['A4 Print', 'A4', 2480, 3508],
 ]
 export const types = ['Promotion', 'Product showcase', 'Branding', 'Print ad', 'Event', 'Announcement']
-export const categories = ['All', 'Travel', 'Beauty', 'Food', 'Fashion', 'Tech', 'Automotive', 'Retail']
-export const presets = {
-  character: ['Mina', 'Krit', 'Zuri'],
-  wardrobe: ['White dress', 'Beige blazer', 'Denim jacket'],
-  location: ['Phuket beach', 'Shopping mall', 'Paris café', 'Bangkok rooftop'],
-  props: ['Straw hat', 'Sunglasses', 'Shopping bags', 'Gift box', 'Iced coffee', 'Handbag'],
-}
-export const sceneName = (p, k) =>
-  k === 'wardrobe' && p.character === 1 && p.wardrobe === 0 ? 'Linen shirt' : presets[k][p[k]] || 'None'
-export function asset(k, n, wardrobe = 0) {
-  if (n < 0) return ''
-  return (
-    '/images/' +
-    {
-      character: 'model' + (n * 3 + Math.max(wardrobe, 0)),
-      wardrobe: 'item' + n,
-      location: 'scene' + n,
-      props: 'item' + (n + 3),
-    }[k] +
-    '.webp'
-  )
-}
 export const fonts = {
   Modern: '"Inter Variable"',
   Bold: 'Anton',
@@ -88,7 +70,7 @@ export const templates = [
     'Automotive',
     'ads1',
     2,
-    'Launch a new electric sports car with dramatic blue lights on a mountain road.',
+    'Launch a new electric sports car with dramatic blue lights on a mountain road. 500 km range, 236 kW, AWD.',
     'V O L T A',
     'DRIVE BEYOND',
     'THE ALL-ELECTRIC V SERIES',
@@ -224,7 +206,12 @@ export const templates = [
   accent,
   ink,
 }))
+templates.push(...campaigns)
+export const categories = ['All', ...new Set(templates.map((t) => t.category))]
 export const roles = {
+  detail: 'Highlights',
+  character: 'Character',
+  props: 'Prop',
   brand: 'Brand',
   hook: 'Hook',
   headline: 'Headline',
@@ -255,6 +242,45 @@ export function design(id = 0) {
   const t = templates[id],
     travel = [0, 8, 9, 10, 11].includes(id),
     isBeach = id === 0
+  if (t.layout) {
+    const p = {
+      template: id,
+      name: t.name,
+      category: t.category,
+      type: types[t.type],
+      prompt: t.prompt,
+      size: 0,
+      language: 'Auto',
+      character: -1,
+      wardrobe: -1,
+      location: -1,
+      props: -1,
+      layers: campaignLayers(t, textLayer),
+      background: '',
+      rendered: '',
+      variant: 0,
+    }
+    const cast =
+      {
+        21: [13],
+        22: [14],
+        23: [13],
+        39: [16],
+        40: [15],
+        41: [15, 16],
+        43: [4, 3],
+        45: [9],
+        48: [19],
+        49: [21, 22],
+        51: [13],
+        53: [14],
+      }[id] || []
+    return arrange(
+      p,
+      cast.map((preset) => ({ preset, wear: outfit(preset) })),
+      [],
+    )
+  }
   const [font, size, y, angle] = [
     ['Bold', 0.246, 0.249, 0],
     ['Elegant', 0.163, 0.158, 0],
@@ -341,6 +367,67 @@ export function design(id = 0) {
     ),
     textLayer('legal', '', 0.5, 0.978, 0.017, 0.92, '#ffffff', 'Modern', 500, { shadow: true }),
   ]
+  if (id !== 0) {
+    const highlights = [
+      '',
+      'ROSE WATER    /    HYDRATION    /    DAILY CARE',
+      'DINE IN   •   PICK UP   •   DELIVERY',
+      '500 KM RANGE     /     236 KW     /     AWD',
+      'ROAD   /   TRACK   /   TRAINING',
+      'LEATHER    •    KNITWEAR    •    DENIM',
+      'OAT MILK    /    FRESH MILK    /    SOY',
+      'WIRELESS   /   OVER-EAR   /   STEREO',
+      'TOKYO   •   FUJI   •   KYOTO',
+      'FASHION   •   BEAUTY   •   LIFESTYLE',
+      'LOUVRE   •   EIFFEL TOWER   •   SEINE',
+      'LIVE MUSIC    /    DJ SETS    /    CITY VIEWS',
+    ][id]
+    const dark = [1, 4, 6, 7].includes(id)
+    layers.push(
+      textLayer('detail', highlights, 0.5, 0.948, 0.021, 0.87, '#ffffff', 'Modern', 730, {
+        tracked: true,
+        shadow: true,
+      }),
+    )
+    const cta = layers.find((l) => l.role === 'cta')
+    cta.y = 0.87
+    if (id === 3) {
+      Object.assign(
+        layers.find((l) => l.role === 'hook'),
+        { size: 0.035, lines: true },
+      )
+      Object.assign(
+        layers.find((l) => l.role === 'sub'),
+        { color: '#b7edff', size: 0.032, y: 0.278 },
+      )
+      Object.assign(
+        layers.find((l) => l.role === 'detail'),
+        { size: 0.034, y: 0.793 },
+      )
+      cta.y = 0.913
+    }
+    if (id === 9)
+      Object.assign(
+        layers.find((l) => l.role === 'price'),
+        { y: 0.772, color: '#fff' },
+      )
+    if (id === 11)
+      Object.assign(
+        layers.find((l) => l.role === 'hook'),
+        { color: '#fff', y: 0.072, size: 0.03 },
+      )
+    if ([1, 4, 5, 6, 7].includes(id))
+      Object.assign(
+        layers.find((l) => l.role === 'hook'),
+        { lines: true },
+      )
+    if (id === 2)
+      Object.assign(
+        layers.find((l) => l.role === 'headline'),
+        { depth: '#8b1502' },
+      )
+    if (dark) cta.fill = ink
+  }
   return {
     template: id,
     name: t.name,
@@ -373,7 +460,7 @@ export function applyTemplate(p, id) {
   const fresh = design(id)
   const extras = p.layers.filter((l) => ['logo', 'product', 'extra', 'sticker'].includes(l.role))
   const oldBrand = p.layers.find((l) => l.role === 'brand')
-  if (oldBrand && oldBrand.text !== 'Wanderly')
+  if (oldBrand && oldBrand.text !== (templates[p.template].brand || 'Wanderly'))
     fresh.layers = [...fresh.layers.filter((l) => l.role !== 'brand'), oldBrand]
   if (extras.some((l) => l.role === 'logo'))
     fresh.layers = fresh.layers.filter((l) => l.role !== 'brand')
@@ -385,6 +472,10 @@ export function applyTemplate(p, id) {
     id: p.id,
     size: p.size,
     language: p.language,
+    taste: p.taste,
+    goal: p.goal,
+    audience: p.audience,
+    business: p.business,
     layers: [...fresh.layers, ...extras],
   }
 }

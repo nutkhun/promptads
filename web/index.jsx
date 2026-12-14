@@ -1,8 +1,13 @@
+import { Picker } from './Picker'
+import { selectedItems, isScene } from './scene.mjs'
+import { tastes } from './campaigns.mjs'
+import { styleProject, goals } from './generate.mjs'
 import React, { useState, useRef, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { get, set, setMany, del, entries } from 'idb-keyval'
 import {
   Sparkles,
+  Target,
   WandSparkles,
   ChevronDown,
   ChevronRight,
@@ -71,6 +76,7 @@ const modes = ['Auto', 'English', 'ไทย']
 const labels = { character: 'Character', wardrobe: 'Wardrobe', location: 'Location', props: 'Props' }
 const titles = {
   variants: 'Choose ad copy',
+  goals: 'Campaign goals',
   templates: 'Templates',
   edit: 'Edit layer',
   newText: 'Add text',
@@ -87,6 +93,7 @@ const titles = {
 const apiDefaults = { model: 'auto', openai: '', anthropic: '', passcode: '', images: false }
 const blankHistory = () => ({ past: [], future: [], key: null, last: 0 })
 function App() {
+  const [goalDraft, setGoalDraft] = useState({})
   const [variants, setVariants] = useState([])
   const [p, setP] = useState(initial),
     [ready, setReady] = useState(false),
@@ -210,6 +217,8 @@ function App() {
           ),
         )
         .catch(() => notify('Browser storage is unavailable'))
+    if (key === 'goals')
+      setGoalDraft({ goal: p.goal || 0, audience: p.audience || '', business: p.business || '' })
     if (key === 'settings') setDraft(config)
     if (key === 'name') setName(p.name)
     if (key === 'export') {
@@ -274,7 +283,7 @@ function App() {
         layers.splice(index, 0, { ...layer, text: '' })
       close()
     } else layers.splice(Math.max(0, index + (type === 'up' ? 1 : -1)), 0, layer)
-    patch({ layers })
+    patch({ layers, ...(isScene(layer) && { rendered: '', lockScene: true }) })
     if (type !== 'delete') notify(type === 'up' ? 'Moved forward' : 'Moved back')
   }
   function edit(id) {
@@ -294,19 +303,20 @@ function App() {
     )
   }
   function choose(id) {
-    if (id !== p.template) change({ ...applyTemplate(p, id), id: p.id })
+    if (id !== p.template) change(styleProject(applyTemplate(p, id), p.taste || 'Auto'))
     select(null)
     setTab('Create')
     setMobile('poster')
   }
+  function sceneThumb(k) {
+    const items = selectedItems(p, k)
+    if (!items.length) return <Plus />
+    const { preset, wear } = items[0]
+    return <img alt="" src={asset(k, preset, wear)} />
+  }
   function setScene(k, i) {
     const updates = { [k]: i, rendered: '', lockScene: true }
     if (k === 'location') updates.background = ''
-    if (k === 'wardrobe' && i >= 0 && p.character < 0) updates.character = 0
-    if (k === 'character') {
-      if (i === -1) updates.wardrobe = -1
-      else if (p.wardrobe === -1) updates.wardrobe = 0
-    }
     patch(updates)
     close()
   }
@@ -330,7 +340,7 @@ function App() {
       photo.close()
       const src = canvas.toDataURL('image/webp', 0.95)
       if (kind === 'background') {
-        patch({ background: src, rendered: '', character: -1, wardrobe: -1, location: -1, props: -1 })
+        patch({ background: src, rendered: '', location: -1, lockScene: true })
         close()
         setMobile('poster')
       } else {
@@ -463,18 +473,40 @@ function App() {
                   <ImagePlus />
                   Add image
                 </button>
+                <button
+                  className={'attach ' + (p.goal || p.business || p.audience ? 'has-goal' : '')}
+                  onClick={() => show('goals')}
+                >
+                  <Target />
+                  Goals
+                </button>
                 <small>{p.prompt.length}/500</small>
               </div>
             </div>
           </div>
-          <Select
-            title="Ad type"
-            label={p.type}
-            icon={typeIcons[types.indexOf(p.type)]}
-            value={types.indexOf(p.type)}
-            options={types}
-            onChange={(i) => patch({ type: types[i] })}
-          />
+          <div className="preferences">
+            <Select
+              title="Ad type"
+              label={p.type}
+              icon={typeIcons[types.indexOf(p.type)]}
+              value={types.indexOf(p.type)}
+              options={types}
+              onChange={(i) => patch({ type: types[i] })}
+            />
+            <div className="field">
+              <label htmlFor="style">Style</label>
+              <select
+                className="select"
+                id="style"
+                value={p.taste || 'Auto'}
+                onChange={(e) => change(styleProject(p, e.target.value))}
+              >
+                {tastes.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </div>
+          </div>
           <Select
             title="Poster size"
             label={sizes[p.size][0]}
@@ -495,6 +527,8 @@ function App() {
                     rendered: '',
                     background: '',
                     lockScene: false,
+                    customScene: d.customScene,
+                    layers: [...d.layers.filter(isScene), ...p.layers.filter((l) => !isScene(l))],
                   })
                   notify('Scene reset')
                 }}
@@ -502,11 +536,9 @@ function App() {
             </div>
             {Object.entries(labels).map(([k, title]) => (
               <button className="scene-row" key={k} onClick={() => show(k)}>
-                <div className={'scene-thumb ' + k}>
-                  {p[k] === -1 ? <Plus /> : <img alt="" src={asset(k, p[k], p.wardrobe)} />}
-                </div>
+                <div className={'scene-thumb ' + k}>{sceneThumb(k)}</div>
                 <span>{title}</span>
-                <span className="choice">{p[k] === -1 ? 'Add' : sceneName(p, k)}</span>
+                <span className="choice">{sceneName(p, k)}</span>
                 <ChevronRight />
               </button>
             ))}
@@ -521,21 +553,23 @@ function App() {
               Suggest copy
             </button>
           </div>
-          {['brand', 'hook', 'headline', 'sub', 'caption', 'price', 'cta', 'legal'].map((key) => {
-            const l = p.layers.find((l) => l.role === key)
-            return l ? (
-              <label key={key}>
-                {roles[key]}
-                <input
-                  type="text"
-                  maxLength={key === 'legal' ? 200 : 90}
-                  placeholder={'Add ' + roles[key].toLowerCase()}
-                  value={l.text}
-                  onChange={(e) => modify({ text: e.target.value, hidden: false }, l.id)}
-                />
-              </label>
-            ) : null
-          })}
+          {['brand', 'hook', 'headline', 'sub', 'detail', 'caption', 'price', 'cta', 'legal'].map(
+            (key) => {
+              const l = p.layers.find((l) => l.role === key)
+              return l ? (
+                <label key={key}>
+                  {roles[key]}
+                  <input
+                    type="text"
+                    maxLength={key === 'legal' ? 200 : 90}
+                    placeholder={'Add ' + roles[key].toLowerCase()}
+                    value={l.text}
+                    onChange={(e) => modify({ text: e.target.value, hidden: false }, l.id)}
+                  />
+                </label>
+              ) : null
+            },
+          )}
           <button className="secondary" onClick={() => upload('logo')}>
             <ImagePlus />
             Upload brand logo
@@ -705,9 +739,20 @@ function App() {
         ))}
       </nav>
       {modal && (
-        <Dialog title={titles[modal]} close={close} wide={modal === 'projects'}>
-          {modal in presets && (
-            <div className="preset-grid">
+        <Dialog title={titles[modal]} close={close} wide={modal === 'projects' || modal in presets}>
+          {['character', 'wardrobe', 'props'].includes(modal) && (
+            <Picker
+              p={p}
+              kind={modal}
+              apply={(next) => {
+                change({ ...next, lockScene: true })
+                close()
+                setMobile('poster')
+              }}
+            />
+          )}
+          {modal === 'location' && (
+            <div className="preset-grid picker-grid">
               {[-1, ...presets[modal].map((_, i) => i)]
                 .filter((i) => modal !== 'wardrobe' || i !== -1)
                 .map((i) => (
@@ -728,6 +773,53 @@ function App() {
                   </button>
                 ))}
             </div>
+          )}
+          {modal === 'goals' && (
+            <form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault()
+                patch(goalDraft)
+                close()
+              }}
+            >
+              <label>
+                What should people do?
+                <select
+                  value={goalDraft.goal}
+                  onChange={(e) => setGoalDraft({ ...goalDraft, goal: +e.target.value })}
+                >
+                  {goals.map(([title], i) => (
+                    <option key={title} value={i}>
+                      {title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Brand or business
+                <input
+                  value={goalDraft.business}
+                  maxLength={48}
+                  placeholder="e.g. Siam Dental"
+                  onChange={(e) => setGoalDraft({ ...goalDraft, business: e.target.value })}
+                />
+              </label>
+              <label>
+                Target audience
+                <input
+                  value={goalDraft.audience}
+                  maxLength={100}
+                  placeholder="e.g. Families in Bangkok"
+                  onChange={(e) => setGoalDraft({ ...goalDraft, audience: e.target.value })}
+                />
+              </label>
+              <p>
+                These preferences guide the next generation and stay with this project when you switch
+                templates.
+              </p>
+              <button className="primary">Save goals</button>
+            </form>
           )}
           {modal === 'variants' && (
             <div className="stack compact">
@@ -766,11 +858,11 @@ function App() {
             <div className="stack compact">
               {[...p.layers]
                 .reverse()
-                .filter((l) => l.text !== '' || l.src || l.shape)
+                .filter((l) => !(p.rendered && isScene(l)) && (l.text !== '' || l.src || l.shape))
                 .map((l) => (
                   <button className="option" key={l.id} onClick={() => edit(l.id)}>
                     {l.hidden ? <EyeOff /> : l.text ? <Type /> : l.src ? <ImageIcon /> : <Shapes />}
-                    <span>{l.text || roles[l.role]}</span>
+                    <span>{l.text || (isScene(l) ? presets[l.role][l.preset] : roles[l.role])}</span>
                     <ChevronRight />
                   </button>
                 ))}
@@ -1078,4 +1170,6 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')).render(<App />)
+const container = document.getElementById('root')
+const root = (container.__promptAdsRoot ||= createRoot(container))
+root.render(<App />)

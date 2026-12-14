@@ -95,16 +95,60 @@ export function Poster({ project, small = false, onBounds }) {
   return <canvas ref={ref} aria-label={project.name + ' poster'} />
 }
 const thumbs = templates.map((t) => design(t.id))
+const featured = [
+  0, 12, 30, 24, 41, 27, 43, 14, 21, 34, 49, 36, 3, 18, 51, 56, 50, 44, 38, 1, 2, 4, 5, 6, 7, 8, 9, 10,
+  11,
+]
+const library = [
+  ...featured.map((i) => templates[i]),
+  ...templates.filter((t) => !featured.includes(t.id)),
+]
+function Preview({ id }) {
+  const [loaded, setLoaded] = useState(false),
+    ref = useRef()
+  useEffect(() => {
+    const ob = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          ob.disconnect()
+          setLoaded(true)
+        }
+      },
+      { rootMargin: '300px' },
+    )
+    if (ref.current) ob.observe(ref.current)
+    return () => ob.disconnect()
+  }, [])
+  return loaded ? (
+    <Poster project={thumbs[id]} small />
+  ) : (
+    <span className="thumb-placeholder" ref={ref} />
+  )
+}
 export function TemplateList({ p, choose }) {
   const [active, setActive] = useState('All'),
     [q, setQ] = useState(''),
     [search, setSearch] = useState(false)
   const ref = useRef()
   const [scroll, setScroll] = useState([false, true])
-  const filter = templates.filter(
+  const filter = library.filter(
     (t) =>
       (active === 'All' || active === t.category) &&
-      (t.name + ' ' + t.category + ' ' + t.headline + ' ' + types[t.type] + ' ' + t.prompt)
+      (
+        t.name +
+        ' ' +
+        t.category +
+        ' ' +
+        t.headline +
+        ' ' +
+        types[t.type] +
+        ' ' +
+        t.prompt +
+        ' ' +
+        (t.terms || []).join(' ') +
+        ' ' +
+        (t.english || '')
+      )
         .toLowerCase()
         .includes(q.trim().toLowerCase()),
   )
@@ -114,7 +158,7 @@ export function TemplateList({ p, choose }) {
   }
   useLayoutEffect(() => {
     const ob = new ResizeObserver(sync)
-    ob.observe(ref.current)
+    if (ref.current) ob.observe(ref.current)
     return () => ob.disconnect()
   }, [])
   return (
@@ -143,8 +187,14 @@ export function TemplateList({ p, choose }) {
             </>
           ) : (
             <>
-              <h2>Templates</h2>
-              <IconBtn title="Search templates" icon={Search} onClick={() => setSearch(true)} />
+              <h2>
+                Templates <small className="count">{filter.length}</small>
+              </h2>
+              <IconBtn
+                title="Search templates"
+                icon={Search}
+                onClick={() => (setActive('All'), setSearch(true))}
+              />
             </>
           )}
         </div>
@@ -159,7 +209,7 @@ export function TemplateList({ p, choose }) {
             </button>
           )}
           <div ref={ref} className="categories" onScroll={sync}>
-            {[...categories, 'Event'].map((c) => (
+            {categories.map((c) => (
               <button
                 key={c}
                 className={c === active ? 'active' : ''}
@@ -198,7 +248,7 @@ export function TemplateList({ p, choose }) {
               aria-label={'Use ' + t.name}
               aria-pressed={t.id === p.template}
             >
-              <Poster project={thumbs[t.id]} small />
+              <Preview id={t.id} />
               {p.template === t.id && (
                 <span className="check">
                   <Check size={14} strokeWidth={3} />
@@ -372,7 +422,11 @@ export function Studio({
         ...p,
         layers: p.layers.map((l) =>
           l.id === d.hit.id
-            ? { ...d.target, x: clamp(d.target.x + dx * d.hit.dx), y: clamp(d.target.y + dy) }
+            ? {
+                ...d.target,
+                x: clamp(d.target.x + dx * d.hit.dx),
+                y: clamp(d.target.y + dy * (d.hit.dy || 1)),
+              }
             : l,
         ),
       },

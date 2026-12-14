@@ -1,11 +1,22 @@
 # PromptAds
 
-An in-browser poster editor for Thai and English campaigns. The app starts with an editable Phuket travel promotion and includes 12 original templates. Use the **Create** panel for the brief, format and scene, then **Ad copy → Suggest copy** to compare three variations. Select a text layer to edit its typography or drag it on the canvas. **Image** accepts products, logos and replacement backgrounds.
+An in-browser poster editor for Thai and English campaigns. The app starts with an editable Phuket travel promotion and includes 70 editable campaigns. Use the **Create** panel for the brief, format and scene, then **Ad copy → Suggest copy** to compare three variations. Select a text layer to edit its typography or drag it on the canvas. **Image** accepts products, logos and replacement backgrounds.
 
 - PNG and JPG use the selected pixel size. A4 uses 2480 × 3508 pixels. PDF embeds a raster image on one page.
 - ZIP contains six native-resolution PNGs for social formats. Check each crop, especially for manually positioned logos or product uploads.
 - Projects autosave in IndexedDB on the current browser and origin. Export before clearing site data or moving between the preview and your domain.
 - All template brands, prices, and offers are examples. Confirm facts, claims, image rights and legal copy before publishing.
+
+## Creative controls
+
+- Browse or search in English or Thai. The 70 campaigns span travel, beauty, food and restaurants, fashion, electronics, vehicles, retail, industry, property, education, health, finance, services, sports, events, home and pets. The original twelve IDs remain available to existing projects.
+- **Goals** sets the business name, audience and conversion action. **Style** offers Auto, Elegant, Bold, Playful, Minimal and Professional. Auto uses cues from the brief. Set a specific style to override it. The local generator uses a curated photo library, keyword matching, preset copy and offer parsing. Use quotation marks for a specific headline or add selling points separated with •.
+- **Character** and **Props** accept multiple selections. Suggestions vary with the template. Select **Apply selection** to create draggable layers. There are 30 cast options including children, teens, adults, older adults and pets, 33 props, 22 locations and 25 wardrobe looks. The first three looks work with Mina, Krit and Zuri. The other 22 include the model pictured. Changing a look can replace the selected model. Use an appropriate role and outfit for each campaign.
+- The photo generator accepts up to 16 selected references including the location. When enabled, it renders the chosen scene into one photograph. Changing a scene selection restores the separate local layers. Review image details, text, offer terms and crops in each format before publication. The print layout exports at the specified dimensions and uses raster photos, some of which are upscaled.
+
+### Design references
+
+The designs use original studio assets. The creative direction draws on the supplied Thai campaign examples, [Behance advertising on Pinterest](https://www.pinterest.com/behance/advertising/), [Canva templates on Pinterest](https://www.pinterest.com/canva/templates-spotlight/), the [Watsons Thailand campaign case study on Meta](https://www.facebook.com/business/success/watsons-thailand), [MK restaurant promotions on Instagram](https://www.instagram.com/p/DcOB8HWj8r_/), [Sansiri Thailand](https://www.sansiri.com/thai/) and [Bangkok Hospital](https://www.bangkokhospital.com/). The references informed offer hierarchy, seasonal copy, service-specific calls to action and the balance between people and product images.
 
 ## Deploy from GitHub to Cloudflare
 

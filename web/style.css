@@ -1633,3 +1633,173 @@ input.search {
   box-shadow: var(--shadow);
   z-index: 9;
 }
+.count {
+  font-size: 12px;
+  vertical-align: middle;
+  font-weight: 600;
+  background: #f3f3f5;
+  color: #656671;
+  padding: 3px 7px;
+  border-radius: 7px;
+  letter-spacing: 0;
+}
+.thumb-placeholder {
+  position: absolute;
+  inset: 0;
+}
+.preferences {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.preferences .select {
+  min-width: 0;
+  padding: 0 9px;
+  gap: 6px;
+  font-size: 13px;
+}
+.preferences .select span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.preferences .select-options {
+  min-width: 230px;
+}
+.preferences select.select {
+  padding: 0 6px;
+}
+.scene-row .choice {
+  white-space: nowrap;
+}
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.picker .categories {
+  gap: 6px;
+  overflow-x: auto;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  height: auto;
+}
+.picker .categories button {
+  font-size: 12px;
+  padding: 6px 10px;
+}
+.pick-search {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.pick-search svg {
+  position: absolute;
+  left: 12px;
+  color: var(--muted);
+}
+.pick-search input[type='search'] {
+  width: 100%;
+  padding-left: 38px;
+}
+.pick-scroll {
+  overflow-y: auto;
+  max-height: min(50dvh, 480px);
+  padding: 5px 6px;
+  scrollbar-width: thin;
+}
+.pick-scroll h3 {
+  margin: 2px 0 14px;
+}
+.pick-scroll h3:not(:first-child) {
+  margin-top: 24px;
+}
+.picker-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 15px 12px;
+}
+.picker-grid button {
+  white-space: normal;
+  justify-content: flex-start;
+  gap: 5px;
+}
+.picker-grid small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.picker-grid .preset.paired img {
+  transform: scale(1.65) translateY(-19%);
+  padding: 0;
+}
+.tick {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  background: #ffffffdd;
+  border: 1px solid #0003;
+  border-radius: 6px;
+}
+.tick.on {
+  color: white;
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.pick-footer,
+.wear,
+.wear label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+}
+.pick-footer {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.pick-footer .primary {
+  margin-left: auto;
+  padding: 0 20px;
+  width: auto;
+  height: 40px;
+  font-size: 14px;
+}
+.wear label {
+  flex-shrink: 0;
+}
+.wear small {
+  line-height: 1.45;
+  color: var(--muted);
+}
+.wear label select {
+  width: 108px;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .picker-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pick-scroll {
+    max-height: 44dvh;
+  }
+  .wear {
+    flex-wrap: wrap;
+  }
+  .pick-footer {
+    gap: 8px;
+    font-size: 12px;
+  }
+  .pick-footer .primary {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+}
+.brief .attach.has-goal {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.preferences select {
+  background-color: white;
+}
