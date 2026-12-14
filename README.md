@@ -59,6 +59,7 @@ npm run dev
 Open http://localhost:3000. For production checks use `npm run build` and `npx wrangler deploy --dry-run`. To exercise the Worker locally, run `npx wrangler dev`.
 
 - `npm test` runs deterministic tests of language selection, offers, credentials and mocked provider requests. These tests do not incur provider charges.
+- `node tests/campaigns.mjs` checks text bounds for all 490 campaign and size combinations on the Vite development server. Set `PROMPTADS_URL` if you changed the development port.
 - With the server running, `npm run test:studio` runs the Playwright workflow against localhost. Override `PROMPTADS_URL` to test another local server. Use `CHROMIUM_PATH` or `npx playwright install chromium` if Chromium is unavailable. The tests generate sample downloads and screenshots in temporary storage.
 - `web/` contains the React editor, local copy suggestions, canvas renderer and export logic. `api/worker.mjs` runs the provider requests. `public/images/` holds the original studio assets.
 
