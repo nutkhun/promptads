@@ -142,7 +142,17 @@ async function studioText(env, system, input, maxTokens) {
   )
 }
 async function direct(env, provider, b, openKey, claudeKey) {
-  const input = JSON.stringify(b)
+  // Keep internal cast names out of copy, including transliterations in another language.
+  // Preserve names used explicitly for staging a scene or addressing a named character.
+  const { presetNames = '', ...campaign } = b
+  for (const [i, name] of presetNames.split('|').slice(0, 16).entries()) {
+    if (!name || b.prompt.includes(name)) continue
+    for (const k of ['scene', 'guide', 'appearance']) {
+      if (campaign[k])
+        campaign[k] = campaign[k].replaceAll(name, 'subject ' + String.fromCharCode(65 + i))
+    }
+  }
+  const input = JSON.stringify(campaign)
   let raw
   if (provider === 'studio') {
     raw = await studioText(env, rules, input, 1450)

@@ -185,6 +185,10 @@ test('Studio converts Thai scene directions to English and keeps the mixed cast 
     },
   )
   assert.equal(inputs.length, 2)
+  const submitted = JSON.parse(inputs[0][1].content)
+  assert.doesNotMatch(submitted.scene, /Mint|Mochi|Beam/)
+  assert.match(submitted.scene, /corgi/)
+  assert.equal(submitted.presetNames, undefined)
   assert.equal(res.status, 200)
 })
 test('Preset names cannot leak into ad copy unless explicitly requested', () => {
